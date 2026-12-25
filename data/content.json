@@ -1,0 +1,476 @@
+{
+ "guides": [
+  {
+   "id": "chest_pain",
+   "icon": "heart-pulse",
+   "urgent": true,
+   "do": 4,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/heartattack.html"
+  },
+  {
+   "id": "breathing",
+   "icon": "wind",
+   "urgent": true,
+   "do": 4,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/ency/article/000007.htm"
+  },
+  {
+   "id": "not_breathing",
+   "icon": "hand-heart",
+   "urgent": true,
+   "do": 5,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/ency/article/000013.htm"
+  },
+  {
+   "id": "unconscious",
+   "icon": "bed",
+   "urgent": true,
+   "do": 4,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/ency/article/000022.htm"
+  },
+  {
+   "id": "stroke",
+   "icon": "brain",
+   "urgent": true,
+   "do": 5,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/stroke.html"
+  },
+  {
+   "id": "seizure",
+   "icon": "zap",
+   "urgent": true,
+   "do": 5,
+   "dont": 2,
+   "source": "World Health Organization",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/epilepsy"
+  },
+  {
+   "id": "bleeding",
+   "icon": "droplets",
+   "urgent": true,
+   "do": 4,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/ency/article/000045.htm"
+  },
+  {
+   "id": "snakebite",
+   "icon": "worm",
+   "urgent": true,
+   "do": 4,
+   "dont": 4,
+   "source": "World Health Organization",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/snakebite-envenoming"
+  },
+  {
+   "id": "poisoning",
+   "icon": "flask-conical",
+   "urgent": true,
+   "do": 3,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/poisoning.html"
+  },
+  {
+   "id": "choking",
+   "icon": "utensils-crossed",
+   "urgent": true,
+   "do": 6,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/ency/article/000049.htm"
+  },
+  {
+   "id": "burns",
+   "icon": "flame",
+   "urgent": true,
+   "do": 4,
+   "dont": 3,
+   "source": "World Health Organization",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/burns"
+  },
+  {
+   "id": "allergy",
+   "icon": "shield-alert",
+   "urgent": true,
+   "do": 3,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/anaphylaxis.html"
+  },
+  {
+   "id": "heatstroke",
+   "icon": "thermometer-sun",
+   "urgent": true,
+   "do": 5,
+   "dont": 1,
+   "source": "World Health Organization",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/climate-change-heat-and-health"
+  },
+  {
+   "id": "crisis",
+   "icon": "message-circle-heart",
+   "urgent": true,
+   "do": 5,
+   "dont": 2,
+   "source": "Tele-MANAS, Government of India",
+   "url": "https://telemanas.mohfw.gov.in/"
+  },
+  {
+   "id": "sick_child",
+   "icon": "baby",
+   "urgent": true,
+   "do": 4,
+   "dont": 2,
+   "source": "World Health Organization",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/newborn-mortality"
+  },
+  {
+   "id": "pregnancy",
+   "icon": "heart-handshake",
+   "urgent": true,
+   "do": 4,
+   "dont": 2,
+   "source": "NIH MedlinePlus",
+   "url": "https://medlineplus.gov/healthproblemsinpregnancy.html"
+  },
+  {
+   "id": "high_fever",
+   "icon": "thermometer",
+   "urgent": false,
+   "do": 5,
+   "dont": 3,
+   "source": "World Health Organization",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/dengue-and-severe-dengue"
+  },
+  {
+   "id": "diarrhoea",
+   "icon": "glass-water",
+   "urgent": false,
+   "do": 6,
+   "dont": 2,
+   "source": "World Health Organization",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease"
+  },
+  {
+   "id": "paracetamol",
+   "icon": "pill",
+   "urgent": false,
+   "do": 6,
+   "dont": 4,
+   "source": "NHS, United Kingdom",
+   "url": "https://www.nhs.uk/medicines/paracetamol-for-children/"
+  },
+  {
+   "id": "dogbite",
+   "icon": "dog",
+   "urgent": false,
+   "do": 4,
+   "dont": 2,
+   "source": "World Health Organization",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/rabies"
+  }
+ ],
+ "signs": {
+  "newborn": [
+   {
+    "icon": "milk-off",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "thermometer",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "wind",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "zap",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "moon",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "hand",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "bandage",
+    "level": "yellow",
+    "guide": ""
+   }
+  ],
+  "child": [
+   {
+    "icon": "milk-off",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "utensils-crossed",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "zap",
+    "level": "red",
+    "guide": "seizure"
+   },
+   {
+    "icon": "moon",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "wind",
+    "level": "red",
+    "guide": "breathing"
+   },
+   {
+    "icon": "eye",
+    "level": "red",
+    "guide": "diarrhoea"
+   },
+   {
+    "icon": "user-round-x",
+    "level": "red",
+    "guide": "sick_child"
+   },
+   {
+    "icon": "droplets",
+    "level": "yellow",
+    "guide": "diarrhoea"
+   },
+   {
+    "icon": "thermometer",
+    "level": "yellow",
+    "guide": "high_fever"
+   },
+   {
+    "icon": "glass-water",
+    "level": "yellow",
+    "guide": "diarrhoea"
+   }
+  ],
+  "pregnant": [
+   {
+    "icon": "droplets",
+    "level": "red",
+    "guide": "pregnancy"
+   },
+   {
+    "icon": "zap",
+    "level": "red",
+    "guide": "pregnancy"
+   },
+   {
+    "icon": "brain",
+    "level": "red",
+    "guide": "pregnancy"
+   },
+   {
+    "icon": "circle-alert",
+    "level": "red",
+    "guide": "pregnancy"
+   },
+   {
+    "icon": "baby",
+    "level": "red",
+    "guide": "pregnancy"
+   },
+   {
+    "icon": "glass-water",
+    "level": "red",
+    "guide": "pregnancy"
+   },
+   {
+    "icon": "thermometer",
+    "level": "red",
+    "guide": "pregnancy"
+   },
+   {
+    "icon": "wind",
+    "level": "red",
+    "guide": "breathing"
+   },
+   {
+    "icon": "hand",
+    "level": "yellow",
+    "guide": ""
+   },
+   {
+    "icon": "utensils-crossed",
+    "level": "yellow",
+    "guide": ""
+   }
+  ],
+  "adult": [
+   {
+    "icon": "heart-pulse",
+    "level": "red",
+    "guide": "chest_pain"
+   },
+   {
+    "icon": "wind",
+    "level": "red",
+    "guide": "breathing"
+   },
+   {
+    "icon": "brain",
+    "level": "red",
+    "guide": "stroke"
+   },
+   {
+    "icon": "bed",
+    "level": "red",
+    "guide": "unconscious"
+   },
+   {
+    "icon": "zap",
+    "level": "red",
+    "guide": "seizure"
+   },
+   {
+    "icon": "droplets",
+    "level": "red",
+    "guide": "bleeding"
+   },
+   {
+    "icon": "user-round-x",
+    "level": "red",
+    "guide": "unconscious"
+   },
+   {
+    "icon": "thermometer",
+    "level": "yellow",
+    "guide": "high_fever"
+   },
+   {
+    "icon": "eye",
+    "level": "yellow",
+    "guide": ""
+   },
+   {
+    "icon": "cloud",
+    "level": "yellow",
+    "guide": ""
+   },
+   {
+    "icon": "glass-water",
+    "level": "yellow",
+    "guide": "diarrhoea"
+   },
+   {
+    "icon": "circle-alert",
+    "level": "yellow",
+    "guide": ""
+   }
+  ]
+ },
+ "calls": [
+  {
+   "id": "ambulance",
+   "number": "108",
+   "icon": "ambulance"
+  },
+  {
+   "id": "emergency",
+   "number": "112",
+   "icon": "siren"
+  },
+  {
+   "id": "advice",
+   "number": "104",
+   "icon": "phone"
+  },
+  {
+   "id": "pregnancy",
+   "number": "102",
+   "icon": "heart-handshake"
+  },
+  {
+   "id": "mind",
+   "number": "14416",
+   "icon": "message-circle-heart"
+  },
+  {
+   "id": "poison",
+   "number": "1800116117",
+   "icon": "flask-conical"
+  },
+  {
+   "id": "child",
+   "number": "1098",
+   "icon": "baby"
+  }
+ ],
+ "topics": [
+  {
+   "id": "fever",
+   "icon": "thermometer"
+  },
+  {
+   "id": "cough",
+   "icon": "wind"
+  },
+  {
+   "id": "stomach",
+   "icon": "utensils-crossed"
+  },
+  {
+   "id": "headache",
+   "icon": "brain"
+  },
+  {
+   "id": "sugar",
+   "icon": "glass-water"
+  },
+  {
+   "id": "bp",
+   "icon": "heart-pulse"
+  },
+  {
+   "id": "loose",
+   "icon": "droplets"
+  },
+  {
+   "id": "periods",
+   "icon": "calendar-days"
+  },
+  {
+   "id": "pregnancy",
+   "icon": "heart-handshake"
+  },
+  {
+   "id": "skin",
+   "icon": "hand"
+  },
+  {
+   "id": "joints",
+   "icon": "bone"
+  },
+  {
+   "id": "sleep",
+   "icon": "moon"
+  }
+ ]
+}
