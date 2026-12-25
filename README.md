@@ -27,6 +27,8 @@ Ask a health question by speaking or typing in Hindi, Bengali, Marathi, Telugu, 
 - **Show to doctor**: turns the questions into a short English note for the clinic.
 - **Common problems**: 12 picture buttons, for people who find typing hard.
 - **First aid**: 20 guides, including how to take paracetamol safely. These, the danger signs and the emergency check work with no internet.
+- **Body map**: tap the head, chest, stomach or a joint on a see-through body. The picture is drawn by `tools/body_art.py`, with no outside artwork.
+- **[Website](https://karthik-the-legend.github.io/aarogya-ai/site/)**: `web/site/`, served at `/site/` and copied to the `gh-pages` branch. Its danger check runs the app's own rules in the browser.
 
 ## Run it on Windows
 

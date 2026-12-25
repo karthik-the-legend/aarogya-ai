@@ -20,7 +20,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -37,7 +37,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("aarogya")
 
-VERSION = "3.1.0"
+VERSION = "3.2.1"
 MAX_AUDIO = 6 * 1024 * 1024
 PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "40"))
 
@@ -181,8 +181,17 @@ async def health(request: Request):
 
 
 # Windows takes these from the registry, where they are often missing or wrong.
-for kind, ext in (("font/woff2", ".woff2"), ("application/manifest+json", ".webmanifest"), ("text/javascript", ".js")):
+for kind, ext in (("font/woff2", ".woff2"), ("image/webp", ".webp"), ("application/manifest+json", ".webmanifest"), ("text/javascript", ".js")):
     mimetypes.add_type(kind, ext)
+
+
+@app.api_route("/Aarogya.apk", methods=["GET", "HEAD"], include_in_schema=False)
+async def android_app():
+    """The website's download button, when the app has been built on this computer."""
+    if not (ROOT / "Aarogya.apk").is_file():
+        raise HTTPException(404, "not built")
+    return FileResponse(ROOT / "Aarogya.apk", media_type="application/vnd.android.package-archive", filename="Aarogya.apk")
+
 
 app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
 

@@ -67,6 +67,14 @@ def test_no_english_words_left_for_guide_names():
         assert "Not breathing" not in (WEB / f"data/i18n/{lang}.json").read_text(encoding="utf-8"), lang
 
 
+def test_website_files_exist():
+    site = WEB / "site"
+    page = (site / "index.html").read_text(encoding="utf-8")
+    for link in re.findall(r'(?:href|src)="([^"#:]+)"', page):
+        if link not in ("../", "../Aarogya.apk"):
+            assert (site / link).resolve().is_file(), link
+
+
 def test_every_icon_and_offline_file_exists():
     sprite = set(re.findall(r'<symbol id="([\w-]+)"', (WEB / "icons/sprite.svg").read_text(encoding="utf-8")))
     code = (WEB / "js/app.js").read_text(encoding="utf-8")
@@ -77,7 +85,7 @@ def test_every_icon_and_offline_file_exists():
     used |= {x["icon"] for x in content["topics"]}
     assert used <= sprite, used - sprite
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
-    for name in re.findall(r"'((?:css|icons|data)/[\w./-]+|manifest\.webmanifest)'", worker):
+    for name in re.findall(r"'((?:css|icons|data|img)/[\w./-]+|manifest\.webmanifest)'", worker):
         assert (WEB / name).exists(), name
 
 

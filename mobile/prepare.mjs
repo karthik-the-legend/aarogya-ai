@@ -16,5 +16,6 @@ cpSync('../web', 'www', { recursive: true });
 rmSync('www/js/package.json', { force: true });
 rmSync('www/data/i18n/overrides.json', { force: true });
 rmSync('www/sw.js', { force: true });
+rmSync('www/site', { recursive: true, force: true });
 writeFileSync('www/js/config.js', `export const DEFAULT_SERVER = ${JSON.stringify(server)};\n`);
 console.log(`www is ready. The app will use ${server || '(no server)'}`);

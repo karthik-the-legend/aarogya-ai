@@ -206,7 +206,7 @@ function drawAnswer(turn) {
   const share = () => sendText(`${turn.q}\n\n${answerText(a)}\n\n${t('ans.note')}`);
   return h('article', { class: 'card' }, band(a.level, t(`level.${a.level}`)), h('div', { class: 'body' },
     a.if_now && h('a', { class: 'btn call', href: telHref('108') }, icon('phone'), t('red.ifnow')),
-    h('p', { class: 'headline' }, a.headline),
+    h('p', { class: a.headline.length > 110 ? 'headline long' : 'headline' }, a.headline),
     h('div', { class: 'row' }, speakIt, h('button', { class: 'btn', type: 'button', onclick: share }, icon('share-2'), t('ans.share')), noteButton(turn)),
     section(t('ans.do'), 'yes', 'check', a.do), section(t('ans.avoid'), 'stop', 'ban', a.avoid),
     section(t('ans.doctor'), '', 'stethoscope', a.doctor),
@@ -280,6 +280,13 @@ async function startListening() {
 
 const topicTile = (x) => h('button', { class: 'topic', type: 'button', onclick: () => submit(t(`topic.${x.id}.ask`)) }, icon(x.icon), h('span', {}, t(`topic.${x.id}`)));
 
+// Where each common problem sits on web/img/body.webp: side of the label, then
+// how far across from the middle and down, as parts of the picture's size.
+const PINS = [['headache', 'l', -0.035, 0.085], ['fever', 'r', -0.045, 0.135], ['joints', 'r', -0.225, 0.31, 'few'],
+  ['cough', 'l', -0.1, 0.4], ['stomach', 'r', -0.08, 0.55], ['sugar', 'l', -0.03, 0.6, 'few']];
+const pin = ([id, side, x, y, few = '']) => h('button', { class: `pin ${side} ${few}`, type: 'button', style: `--x:${x};--y:${y}`,
+  onclick: () => submit(t(`topic.${id}.ask`)) }, h('span', {}, t(`topic.${id}`)), h('i'));
+
 const forWhom = () => h('fieldset', { class: 'people' }, h('legend', { class: 'sr' }, t('for.title')), PEOPLE.map((p) => h('label', {},
   h('input', { type: 'radio', name: 'who', checked: who === p, onchange: () => { who = p; } }), h('span', {}, t(`for.${p}`)))));
 
@@ -300,10 +307,14 @@ function pageAsk() {
   if (thread.length) {
     return h('div', { class: 'page' }, h('div', { class: 'thread' }, thread.map(drawTurn)), h('div', { class: 'dock' }, composer(true)));
   }
+  const stage = h('section', { class: 'stage', 'aria-label': t('home.try') },
+    h('div', { class: 'view' }, h('img', { src: 'img/body.webp', alt: '', width: 836, height: 1298 })), PINS.map(pin),
+    h('a', { class: 'more', href: '#/topics' }, icon('layout-grid'), t('home.more')));
+  // The pins follow the picture, and the picture follows the space that is left.
+  new ResizeObserver(() => stage.style.setProperty('--tall', `${Math.round(stage.clientHeight * 1.24)}px`)).observe(stage);
   return h('div', { class: 'home' },
-    h('div', { class: 'above' }, strip(), h('h1', {}, t('home.title')), h('p', { class: 'lead' }, t('home.sub')), forWhom(),
-      h('h2', {}, t('home.try')), h('div', { class: 'topics' }, content.topics.slice(0, 5).map(topicTile),
-        h('a', { class: 'topic more', href: '#/topics' }, icon('layout-grid'), h('span', {}, t('home.more'))))),
+    h('div', { class: 'intro' }, strip(), h('h1', {}, t('home.title')), h('p', { class: 'lead' }, t('home.sub')), forWhom()),
+    stage,
     h('div', { class: 'dado' },
       h('button', { class: 'mic', type: 'button', 'aria-label': t('home.speak'), onclick: startListening }, icon('mic')),
       h('p', { class: 'mic-label', 'aria-hidden': 'true' }, t('home.speak')), composer(false)));

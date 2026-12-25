@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<title>Aarogya: health answers in your own language</title>
+<meta name="description" content="Tap where it hurts, or just speak. Aarogya gives checked health answers in eleven Indian languages and says when to call 108.">
+<meta name="theme-color" content="#0e0e11">
+<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar">
+  <a class="brand" href="#top"><img src="../icons/icon.svg" alt="" width="40" height="40">Aarogya</a>
+  <nav aria-label="Sections"><a href="#check">Danger check</a><a href="#screens">Screens</a><a href="#limits">Limits</a></nav>
+  <a class="btn teal" href="../">Open the app</a>
+</header>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="say">
+    <h1>Health answers in your own language</h1>
+    <p>Tap where it hurts, or just speak. Aarogya answers out loud and tells you when to call 108.</p>
+    <label class="pick">See the body map in <select id="lang" aria-label="Language of the body map"></select></label>
+  </div>
+  <div class="stage" id="stage">
+    <div class="view"><img src="../img/body.webp" alt="See-through picture of a body with lungs, heart, liver, stomach and bones" width="836" height="1298" fetchpriority="high"></div>
+  </div>
+  <dl class="facts">
+    <div><dt>Languages, ten of them Indian</dt><dd>11</dd></div>
+    <div><dt>First-aid guides that work offline</dt><dd id="n-guides">20</dd></div>
+    <div><dt>Health topics it reads before answering</dt><dd>1,035</dd></div>
+  </dl>
+  <div class="panel route">
+    <h2>What happens to a question</h2>
+    <ol>
+      <li><i></i><span>Look for danger signs</span><em>On your phone</em></li>
+      <li><i></i><span>Understand the language</span><em>AI</em></li>
+      <li><i></i><span>Find trusted health pages</span><em>WHO, CDC, NIH</em></li>
+      <li><i></i><span>Check each line of the answer</span><em>AI</em></li>
+    </ol>
+  </div>
+  <div class="panel asks">
+    <h2 id="asks-title">Common problems</h2>
+    <ul id="asks" aria-labelledby="asks-title"></ul>
+  </div>
+</section>
+
+<section class="check" id="check">
+  <div>
+    <h2>Danger signs come first</h2>
+    <p>Before the AI answers anything, fixed rules look for emergencies. This box runs the same rules as the app, here in your browser. Nothing you type is sent.</p>
+  </div>
+  <form id="try" class="panel">
+    <label for="say">Describe a problem, in any of the languages</label>
+    <div class="line"><input id="say" autocomplete="off" maxlength="300" value="छाती में बहुत दर्द हो रहा है"><button class="btn teal" type="submit">Check</button></div>
+    <div class="eg" id="eg" aria-label="Examples"></div>
+    <output id="verdict" for="say"></output>
+  </form>
+</section>
+
+<section class="screens" id="screens">
+  <h2>Made for people who would rather not type</h2>
+  <div class="phones">
+    <figure><img src="home.webp" alt="Aarogya home screen in Hindi with the body map and a large microphone" width="390" height="844" loading="lazy"><figcaption><b>Tap or speak</b>Choose who it is for, then touch the place that hurts.</figcaption></figure>
+    <figure><img src="answer.webp" alt="An answer about a cough in Tamil with what to do" width="390" height="844" loading="lazy"><figcaption><b>Short steps, read aloud</b>What to do, what to avoid and when to see a doctor.</figcaption></figure>
+    <figure><img src="emergency.webp" alt="Emergency screen with a large button to call 108" width="390" height="844" loading="lazy"><figcaption><b>One button in an emergency</b>Call 108 first, then follow the steps while you wait.</figcaption></figure>
+  </div>
+</section>
+
+<section class="limits" id="limits">
+  <h2>What it cannot do</h2>
+  <ul>
+    <li><b>It is not a doctor.</b> It does not diagnose or prescribe. When it finds no good source, it says it is not sure.</li>
+    <li><b>The wording still needs review.</b> The translations were made by AI and corrected by AI. Native speakers and a clinician have not checked them yet.</li>
+    <li><b>Full answers need its server.</b> Without it, the danger check, the sign checker and first aid still work.</li>
+  </ul>
+</section>
+
+<section class="get" id="get">
+  <h2>Keep it on your phone</h2>
+  <p>Open it in your browser and choose “Add to Home screen”<span id="or-apk" hidden>, or install the Android app</span>.</p>
+  <div class="line"><a class="btn teal" href="../">Open the app</a><a class="btn" id="apk" href="../Aarogya.apk" download hidden>Download for Android</a></div>
+</section>
+</main>
+<footer><p>In an emergency in India, call <a href="tel:108">108</a>.</p><p><a href="https://github.com/karthik-the-legend/aarogya-ai">Source code</a></p></footer>
+<script type="module" src="site.js"></script>
+</body>
+</html>

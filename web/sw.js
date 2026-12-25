@@ -1,9 +1,9 @@
 // Keeps the whole app available offline. Pages and data: network first, so
 // updates arrive; fonts and icons: cache first, they do not change.
-const CACHE = 'aarogya-3.1.0';
+const CACHE = 'aarogya-3.2.1';
 const LANGS = ['en', 'hi', 'kn', 'ta', 'te', 'ml', 'mr', 'bn', 'gu', 'pa', 'od'];
 const FILES = [
-  './', 'css/app.css', 'css/fonts.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/sprite.svg', 'icons/icon-192.png',
+  './', 'css/app.css', 'css/fonts.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/sprite.svg', 'icons/icon-192.png', 'img/body.webp',
   ...['app', 'api', 'config', 'dom', 'store', 'triage', 'voice'].map((f) => `js/${f}.js`),
   'data/content.json', 'data/triage.json', ...LANGS.map((l) => `data/i18n/${l}.json`),
 ];
@@ -20,9 +20,9 @@ const keep = async (request, response) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin || url.pathname.includes('/api/')) return;
+  if (e.request.method !== 'GET' || url.origin !== location.origin || /\/api\/|\/site\/|\.apk$/.test(url.pathname)) return;
   const stored = () => caches.match(e.request, { ignoreSearch: true });
   const network = () => fetch(e.request).then((r) => keep(e.request, r));
-  if (/\/(fonts|icons)\//.test(url.pathname)) e.respondWith(stored().then((r) => r || network()));
+  if (/\/(fonts|icons|img)\//.test(url.pathname)) e.respondWith(stored().then((r) => r || network()));
   else e.respondWith(network().catch(() => stored()));
 });
