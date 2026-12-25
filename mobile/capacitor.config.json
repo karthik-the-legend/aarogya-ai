@@ -1,0 +1,7 @@
+{
+  "appId": "in.aarogya.app",
+  "appName": "Aarogya",
+  "webDir": "www",
+  "backgroundColor": "#1e3f8f",
+  "android": { "allowMixedContent": true }
+}

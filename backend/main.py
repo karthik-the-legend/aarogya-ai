@@ -1,203 +1,191 @@
-# ================================================================
-# backend\main.py
-# FastAPI server exposing the full pipeline as a REST API.
-# Run: uvicorn backend.main:app --reload
-# Docs: http://localhost:8000/docs
-# ================================================================
+"""Aarogya web server: the API and the app itself.
 
+    python backend/main.py            then open http://localhost:8000
+"""
+
+import json
+import logging
+import mimetypes
+import os
 import sys
 import time
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import Literal
 
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from fastapi import FastAPI, UploadFile, File, HTTPException
+import httpx
+from dotenv import load_dotenv
+from fastapi import FastAPI, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field, field_validator
 
-from models import (
-    QueryRequest,
-    QueryResponse,
-    VoiceQueryResponse,
-    VoiceTranscript,
-    HealthResponse,
-    Source,
-)
-from rag_pipeline import RAGPipeline
-from triage import classify, TriageLevel
-from voice_handler import transcribe_bytes, load_whisper_model
-from translate import to_english, from_english
-from observability import new_request_id, log_request
-from config import DATA_DIR, SUPPORTED_LANGUAGES
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+from assistant import Assistant
+from kb import KnowledgeBase
+from languages import LANGUAGES
+from llm import LLM, LLMUnavailable
+from speech import Speech, SpeechUnavailable
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+logging.getLogger("httpx").setLevel(logging.WARNING)
+log = logging.getLogger("aarogya")
+
+VERSION = "3.0.0"
+MAX_AUDIO = 6 * 1024 * 1024
+PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "40"))
 
 
-# ── Startup / Shutdown lifecycle ─────────────────────────────────
-# RAGPipeline and Whisper are loaded ONCE at startup.
-# Never load them inside endpoint functions — too slow.
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    print("[Startup] Loading RAGPipeline...")
-    app.state.rag = RAGPipeline()
-    print("[Startup] Pre-loading Whisper model...")
-    load_whisper_model()
-    print("[Startup] All models loaded. Server ready.")
-    yield
-    print("[Shutdown] Goodbye.")
+    async with httpx.AsyncClient(timeout=httpx.Timeout(22, connect=6)) as client:
+        app.state.llm = LLM(client)
+        app.state.speech = Speech(client)
+        app.state.assistant = Assistant(app.state.llm, KnowledgeBase())
+        log.info("ready: language models %s", [name for name, _ in app.state.llm.providers] or "NONE")
+        yield
 
 
-# ── App definition ───────────────────────────────────────────────
-app = FastAPI(
-    title="Aarogya AI — Vernacular Health Assistant",
-    description="RAG-powered health assistant for rural India. "
-    "Supports Hindi, Tamil, Telugu, Kannada.",
-    version="1.0.0",
-    lifespan=lifespan,
-)
-
-# Allow frontend to call this API from any origin
+app = FastAPI(title="Aarogya", version=VERSION, lifespan=lifespan)
+# The Android app is served from its own local origin and calls this server.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=["https://localhost", "http://localhost", "capacitor://localhost"],
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
 )
 
-
-# ── POST /ask — Main text query endpoint ─────────────────────────
-@app.post("/ask", response_model=QueryResponse)
-async def ask_text(request: QueryRequest):
-    """
-    Full pipeline for text queries.
-    Flow: translate → FAISS → LLM → triage → translate back
-    """
-    t0 = time.time()
-    request_id = new_request_id()
-
-    # Step 1: Fallback unknown language to English
-    if request.lang_code not in SUPPORTED_LANGUAGES:
-        request = request.model_copy(
-            update={"lang_code": "en", "language_name": "English"}
-        )
-
-    # Step 2: PRE-triage on the raw query, before RAG/LLM ever run.
-    # An obvious emergency is answered immediately — it never pays for
-    # (or waits on) a RAG+LLM round-trip whose output would be thrown
-    # away anyway.
-    pre_triage = classify(request.query)
-    if pre_triage.level == TriageLevel.RED:
-        latency_ms = round((time.time() - t0) * 1000)
-        log_request(
-            request_id, request.lang_code, "emergency", pre_triage.level.value,
-            pre_triage.override, None, None, False, 0, [], latency_ms,
-        )
-        return QueryResponse(
-            answer=pre_triage.message,
-            triage_level=pre_triage.level.value,
-            triage_override=pre_triage.override,
-            sources=[],
-            latency_ms=latency_ms,
-            detected_language=request.lang_code,
-            intent="emergency",
-        )
-
-    # Step 3: Translate user query to English for FAISS
-    query_en = to_english(request.query, request.lang_code)
-
-    # Step 4: RAG — retrieve chunks + generate response
-    rag_result = app.state.rag.ask(query=query_en, language=request.language_name)
-
-    # Step 5: POST-triage — second safety net, also scans the LLM's
-    # own answer in case retrieved evidence surfaces something the
-    # raw query alone didn't.
-    triage_result = classify(request.query, rag_result["answer"])
-
-    # Step 6: Decide final answer
-    if triage_result.level == TriageLevel.RED:
-        # Override LLM with emergency message
-        final_answer = triage_result.message
-    else:
-        # Translate response back to user's language
-        final_answer = from_english(rag_result["answer"], request.lang_code)
-        if triage_result.level == TriageLevel.YELLOW:
-            final_answer += f"\n\n{triage_result.message}"
-
-    latency_ms = round((time.time() - t0) * 1000)
-    source_files = [s["source"].split("\\")[-1].split("/")[-1] for s in rag_result["sources"]]
-    log_request(
-        request_id, request.lang_code, rag_result.get("intent"), triage_result.level.value,
-        triage_result.override, rag_result.get("evidence_score"), rag_result.get("grounded"),
-        rag_result.get("refused", False), len(rag_result["sources"]), source_files, latency_ms,
-    )
-
-    return QueryResponse(
-        answer=final_answer,
-        triage_level=triage_result.level.value,
-        triage_override=triage_result.override,
-        sources=[Source(**s) for s in rag_result["sources"]],
-        latency_ms=latency_ms,
-        detected_language=request.lang_code,
-        evidence_score=rag_result.get("evidence_score"),
-        refused=rag_result.get("refused", False),
-        grounded=rag_result.get("grounded"),
-        intent=rag_result.get("intent"),
-    )
+_hits: dict[str, deque] = defaultdict(deque)
 
 
-# ── POST /ask-voice — Audio file upload endpoint ─────────────────
-@app.post("/ask-voice", response_model=VoiceQueryResponse)
-async def ask_voice(audio: UploadFile = File(...)):
-    """
-    Voice query endpoint.
-    Whisper transcribes audio → feeds into /ask pipeline.
-    Accepted formats: .mp3, .wav, .ogg, .m4a
-    """
-    allowed = ["audio/mpeg", "audio/wav", "audio/ogg", "audio/mp4", "audio/x-m4a"]
-    if audio.content_type not in allowed:
-        raise HTTPException(
-            status_code=400, detail=f"Unsupported audio format: {audio.content_type}"
-        )
-
-    audio_bytes = await audio.read()
-    ext = "." + audio.filename.split(".")[-1]
-
-    # Whisper transcription
-    transcript_data = transcribe_bytes(audio_bytes, ext)
-
-    # Reuse ask_text pipeline
-    text_request = QueryRequest(
-        query=transcript_data["text"],
-        lang_code=transcript_data["lang_code"],
-        language_name=transcript_data["language"],
-    )
-    text_response = await ask_text(text_request)
-
-    return VoiceQueryResponse(
-        **text_response.model_dump(),
-        transcript=VoiceTranscript(
-            text=transcript_data["text"],
-            lang_code=transcript_data["lang_code"],
-            language=transcript_data["language"],
-        ),
-    )
+@app.middleware("http")
+async def limit_and_label(request: Request, call_next):
+    if request.method == "POST" and request.url.path.startswith("/api/"):
+        now, who = time.monotonic(), request.client.host if request.client else "?"
+        recent = _hits[who]
+        while recent and now - recent[0] > 60:
+            recent.popleft()
+        if len(recent) >= PER_MINUTE:
+            return Response('{"detail":"busy"}', 429, media_type="application/json")
+        recent.append(now)
+        if len(_hits) > 5000:
+            _hits.clear()
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if not request.url.path.startswith("/fonts/"):
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 
 
-# ── GET /health ──────────────────────────────────────────────────
-@app.get("/health", response_model=HealthResponse)
-async def health_check():
-    """Frontend calls this on startup to confirm server is ready."""
-    return HealthResponse(
-        status="ok", rag_loaded=hasattr(app.state, "rag"), version="1.0.0"
-    )
+Lang = Literal["hi", "kn", "ta", "te", "ml", "mr", "bn", "gu", "pa", "od", "en"]
 
 
-# ── GET /sources ─────────────────────────────────────────────────
-@app.get("/sources")
-async def list_sources():
-    """List all PDFs in the knowledge base from sources.txt."""
-    sources_file = DATA_DIR / "sources.txt"
-    if not sources_file.exists():
-        return {"sources": [], "count": 0}
-    lines = sources_file.read_text(encoding="utf-8").splitlines()
-    pdfs = [l.strip() for l in lines if l.strip().endswith(".pdf")]
-    return {"sources": pdfs, "count": len(pdfs)}
+class Turn(BaseModel):
+    question: str = Field(max_length=600)
+    answer: str = Field(max_length=1200)
+
+
+class Profile(BaseModel):
+    age: str = Field("", max_length=40)
+    pregnant: bool = False
+    conditions: list[str] = Field([], max_length=8)
+
+    @field_validator("conditions")
+    @classmethod
+    def short(cls, v):
+        return [c[:40] for c in v]
+
+
+class AskRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=600)
+    lang: Lang = "en"
+    history: list[Turn] = Field([], max_length=6)
+    profile: Profile = Profile()
+    not_emergency: bool = False  # the person dismissed the emergency screen
+
+    @field_validator("query")
+    @classmethod
+    def not_blank(cls, v):
+        if not v.strip():
+            raise ValueError("empty question")
+        return v.strip()
+
+
+class SpeakRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=6000)
+    lang: Lang = "en"
+
+
+@app.post("/api/ask")
+async def ask(body: AskRequest, request: Request):
+    """Newline-delimited JSON events, ending with type "answer" or "error"."""
+    async def events():
+        started, last = time.monotonic(), {}
+        try:
+            async for event in request.app.state.assistant.ask(
+                body.query, body.lang, [t.model_dump() for t in body.history], body.profile.model_dump(), body.not_emergency
+            ):
+                last = event
+                yield json.dumps(event, ensure_ascii=False) + "\n"
+        except LLMUnavailable:
+            last = {"type": "error", "code": "unavailable"}
+            yield json.dumps(last) + "\n"
+        except Exception:
+            log.exception("ask failed")
+            last = {"type": "error", "code": "internal"}
+            yield json.dumps(last) + "\n"
+        # Never log what was asked or answered.
+        log.info("ask lang=%s kind=%s level=%s removed=%s %.1fs", body.lang, last.get("kind", last.get("code")),
+                 last.get("level"), last.get("removed"), time.monotonic() - started)
+
+    return StreamingResponse(events(), media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
+
+
+@app.post("/api/listen")
+async def listen(request: Request, audio: UploadFile = File(...), lang: str = Form("")):
+    data = await audio.read(MAX_AUDIO + 1)
+    if len(data) > MAX_AUDIO:
+        raise HTTPException(413, "recording too long")
+    if len(data) < 800:
+        raise HTTPException(422, "recording too short")
+    mime = (audio.content_type or "audio/webm").split(";")[0]
+    try:
+        return await request.app.state.speech.listen(data, mime, lang)
+    except SpeechUnavailable as e:
+        log.warning("listen: %s", e)
+        raise HTTPException(503, "speech unavailable") from e
+
+
+@app.post("/api/speak")
+async def speak(body: SpeakRequest, request: Request):
+    try:
+        return Response(await request.app.state.speech.speak(body.text, body.lang), media_type="audio/mpeg")
+    except SpeechUnavailable as e:
+        log.warning("speak: %s", e)
+        raise HTTPException(503, "speech unavailable") from e
+
+
+@app.get("/api/health")
+async def health(request: Request):
+    state = request.app.state
+    return {"app": "aarogya", "version": VERSION, "answers": bool(state.llm.providers), "speech": bool(state.speech.key),
+            "topics": len({r["title"] for r in state.assistant.kb.rows}), "languages": list(LANGUAGES)}
+
+
+# Windows takes these from the registry, where they are often missing or wrong.
+for kind, ext in (("font/woff2", ".woff2"), ("application/manifest+json", ".webmanifest"), ("text/javascript", ".js")):
+    mimetypes.add_type(kind, ext)
+
+app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host=os.getenv("HOST", "0.0.0.0"), port=int(os.getenv("PORT", "8000")), log_level="warning")

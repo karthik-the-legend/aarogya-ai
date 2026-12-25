@@ -1,0 +1,10 @@
+# Everything the app in backend/main.py needs. The older Streamlit app uses requirements.txt.
+fastapi>=0.111,<1
+uvicorn>=0.30,<1
+httpx>=0.27,<1
+pydantic>=2.7,<3
+python-dotenv>=1,<2
+python-multipart>=0.0.9
+rank-bm25>=0.2.2,<1
+# tests:  pip install pytest
+# rebuilding data/kb.json.gz:  pip install pypdf

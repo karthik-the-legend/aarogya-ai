@@ -38,3 +38,6 @@ Thumbs.db
 *.wav
 *.m4a
 *.ogg
+
+# ── Android app file ─────────────────────────────
+*.apk

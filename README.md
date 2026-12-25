@@ -10,6 +10,74 @@ app_file: app.py
 pinned: false
 ---
 
+# Aarogya: health help in your language
+
+Ask a health question by speaking or typing in Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Odia, Malayalam, Punjabi or English. Aarogya answers aloud, in the same language, from trusted health sources.
+
+| Home | Answer | First aid | Emergency |
+|---|---|---|---|
+| ![Home](docs/screenshots/v3/home.png) | ![Answer](docs/screenshots/v3/answer.png) | ![First aid](docs/screenshots/v3/aid.png) | ![Emergency](docs/screenshots/v3/emergency.png) |
+
+## What it does
+
+- **Ask** by voice or text. The answer says what to do, what to avoid and when to see a doctor, with its sources.
+- **Emergencies** are recognised on the phone itself, before any AI is asked, and show a 108 button with first aid steps.
+- **Check signs**: tick danger signs for a newborn, child, pregnant woman or adult.
+- **First aid**: 19 guides. These, the danger signs and the emergency check work with no internet.
+
+## Run it on Windows
+
+1. Put your key in a file named `.env`: `SARVAM_API_KEY=your_key` ([get one](https://dashboard.sarvam.ai)). `GEMINI_API_KEY` and `GROQ_API_KEY` are optional backups for answers; voice needs Sarvam.
+2. Double-click `Start Aarogya.bat`, then open http://localhost:8000.
+
+On other systems: `pip install -r requirements-server.txt && python backend/main.py`.
+
+## Android app
+
+```
+cd mobile
+npm install
+node prepare.mjs http://YOUR-SERVER:8000
+npx cap sync android
+cd android && gradlew assembleDebug
+```
+
+The app needs the server above for answers and voice. Its address can be changed in the app under Settings. For use outside your home network, host the server and use its `https` address.
+
+## How an answer is made
+
+1. **Rules** (`web/data/triage.json`, the same file on phone and server) look for emergencies. The model can raise the urgency, never lower it.
+2. The question is understood and turned into English.
+3. **Search** over 4,056 passages on 1,019 topics, plus the app's own guides (`backend/kb.py`).
+4. The model writes a short answer using only those passages.
+5. A second pass **fact-checks every line** and removes those the sources do not support. Doses that are not in the sources are removed by code. The home-made ORS recipe always comes from the reviewed text.
+6. If nothing reliable is left, the app shows its own guide, or says it does not know.
+
+Questions are not stored on the server. Past questions stay on the phone.
+
+## Tests
+
+`python -m pytest tests` needs no network or keys.
+
+## Limits
+
+- It is not a doctor and has not been clinically evaluated.
+- The fixed texts were machine translated and then corrected by an AI review. **Native speakers and a clinician must check them before public use.** Corrections go in `web/data/i18n/overrides.json`, then run `python tools/translate.py`.
+- The free Sarvam plan allows about 20 questions a minute for all users together.
+- 104 and 102 do not work in every state.
+
+## Sources and licences
+
+- MedlinePlus health topics (US National Library of Medicine, public domain) and WHO fact sheets (CC BY-NC-SA 3.0 IGO, **non-commercial**), plus the CDC, NIH and WHO documents in `data/`.
+- Font: Anek, SIL Open Font License. Icons: Lucide, ISC.
+
+---
+
+<details>
+<summary><b>Version 2: the earlier Streamlit app</b></summary>
+
+`app.py` and `requirements.txt` belong to this version. It is kept because the hosted demo runs it.
+
 # 🩺 Aarogya AI — Vernacular Health Assistant
 
 [![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Streamlit-red)](https://aarogya-ai-8gqvuucanpgm5vqmcrgyin.streamlit.app)
@@ -224,3 +292,5 @@ See `data/sources.txt` for full citation list with URLs.
 **Karthik K S** — [github.com/karthik-the-legend](https://github.com/karthik-the-legend)
 
 [![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Streamlit-red)](https://aarogya-ai-8gqvuucanpgm5vqmcrgyin.streamlit.app)
+
+</details>
