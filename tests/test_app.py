@@ -74,6 +74,7 @@ def test_every_icon_and_offline_file_exists():
     used = set(re.findall(r"icon\('([\w-]+)'\)", code))
     used |= {g["icon"] for g in content["guides"]} | {c["icon"] for c in content["calls"]}
     used |= {s["icon"] for signs in content["signs"].values() for s in signs}
+    used |= {x["icon"] for x in content["topics"]}
     assert used <= sprite, used - sprite
     worker = (WEB / "sw.js").read_text(encoding="utf-8")
     for name in re.findall(r"'((?:css|icons|data)/[\w./-]+|manifest\.webmanifest)'", worker):

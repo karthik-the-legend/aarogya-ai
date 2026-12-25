@@ -11,6 +11,7 @@ you have difficulty breathing") was replaced with a false emergency.
 
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
@@ -34,7 +35,12 @@ class TriageResult:
     guide: str = ""
 
 
-_DATA = json.loads(RULES_PATH.read_text(encoding="utf-8"))
+def _same(text: str) -> str:
+    """Some letters (such as Bengali য় or Hindi ज़) can be typed in two ways. Make them one."""
+    return unicodedata.normalize("NFC", text)
+
+
+_DATA = json.loads(_same(RULES_PATH.read_text(encoding="utf-8")))
 _RULES = [
     {
         **rule,
@@ -82,7 +88,7 @@ def _match(rule: dict, text: str) -> str:
 
 def classify(query: str, llm_response: str = "") -> TriageResult:
     """Classify the user's words. `llm_response` is accepted for old callers and ignored."""
-    text = f" {query.lower()} ".replace("’", "'")
+    text = f" {_same(query).lower()} ".replace("’", "'")
     for level in (TriageLevel.RED, TriageLevel.YELLOW):
         for rule in _RULES:
             if rule["level"] != level.value:

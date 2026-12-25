@@ -1,6 +1,6 @@
 // Keeps the whole app available offline. Pages and data: network first, so
 // updates arrive; fonts and icons: cache first, they do not change.
-const CACHE = 'aarogya-3.0.0';
+const CACHE = 'aarogya-3.1.0';
 const LANGS = ['en', 'hi', 'kn', 'ta', 'te', 'ml', 'mr', 'bn', 'gu', 'pa', 'od'];
 const FILES = [
   './', 'css/app.css', 'css/fonts.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/sprite.svg', 'icons/icon-192.png',

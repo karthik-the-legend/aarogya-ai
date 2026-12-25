@@ -1,6 +1,6 @@
 """Aarogya web server: the API and the app itself.
 
-    python backend/main.py            then open http://localhost:8000
+    python backend/main.py            then open http://localhost:8765
 """
 
 import json
@@ -37,7 +37,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("aarogya")
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 MAX_AUDIO = 6 * 1024 * 1024
 PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "40"))
 
@@ -93,6 +93,7 @@ class Turn(BaseModel):
 
 
 class Profile(BaseModel):
+    who: Literal["me", "child", "mother", "father"] = "me"
     age: str = Field("", max_length=40)
     pregnant: bool = False
     conditions: list[str] = Field([], max_length=8)
@@ -188,4 +189,4 @@ app.mount("/", StaticFiles(directory=ROOT / "web", html=True), name="web")
 if __name__ == "__main__":
     import uvicorn
 
-    uvicorn.run(app, host=os.getenv("HOST", "0.0.0.0"), port=int(os.getenv("PORT", "8000")), log_level="warning")
+    uvicorn.run(app, host=os.getenv("HOST", "0.0.0.0"), port=int(os.getenv("PORT", "8765")), log_level="warning")

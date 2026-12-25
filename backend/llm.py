@@ -30,6 +30,16 @@ def parse_json(text: str) -> dict:
     return value
 
 
+def shape(**fields: str) -> dict:
+    """A strict JSON schema: shape(ok="boolean", items="string[]", level="a|b")."""
+    def one(kind):
+        if kind.endswith("[]"):
+            return {"type": "array", "items": {"type": kind[:-2]}}
+        return {"type": "string", "enum": kind.split("|")} if "|" in kind else {"type": kind}
+    return {"type": "object", "properties": {k: one(v) for k, v in fields.items()}, "required": list(fields),
+            "additionalProperties": False}
+
+
 class LLM:
     def __init__(self, client: httpx.AsyncClient, waits: tuple[float, ...] = (1.5, 3), budget: float = 40):
         self.client = client
@@ -46,12 +56,16 @@ class LLM:
             log.warning("the model ran out of room (%s tokens)", body["max_tokens"])
         return choice["message"]["content"]
 
-    async def _call(self, name: str, key: str, system: str, user: str, max_tokens: int, retry: bool = False) -> str:
+    async def _call(self, name: str, key: str, system: str, user: str, max_tokens: int, retry: bool = False,
+                    schema: dict | None = None) -> str:
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         # A retry with the same settings would mostly repeat the same broken reply.
         body = {"messages": messages, "temperature": 0.5 if retry else 0.1, "max_tokens": max_tokens,
                 "response_format": {"type": "json_object"}}
         if name == "sarvam":
+            # Without a schema this model sometimes fills the reply with zeros or blanks until it is cut off.
+            if schema:
+                body["response_format"] = {"type": "json_schema", "json_schema": {"name": "reply", "strict": True, "schema": schema}}
             return await self._openai(
                 "https://api.sarvam.ai/v2/chat/completions", {"api-subscription-key": key},
                 {**body, "model": os.getenv("SARVAM_CHAT_MODEL", "sarvam-105b"), "reasoning_effort": "none"})
@@ -71,18 +85,18 @@ class LLM:
         r.raise_for_status()
         return "".join(p.get("text", "") for p in r.json()["candidates"][0]["content"]["parts"])
 
-    async def json(self, system: str, user: str, max_tokens: int = 900) -> dict:
+    async def json(self, system: str, user: str, max_tokens: int = 900, schema: dict | None = None) -> dict:
         try:
-            return await asyncio.wait_for(self._first_working(system, user, max_tokens), self.budget)
+            return await asyncio.wait_for(self._first_working(system, user, max_tokens, schema), self.budget)
         except asyncio.TimeoutError:
             raise LLMUnavailable("no language model answered in time") from None
 
-    async def _first_working(self, system: str, user: str, max_tokens: int) -> dict:
+    async def _first_working(self, system: str, user: str, max_tokens: int, schema: dict | None) -> dict:
         for name, key in list(self.providers):
             waits, errors = list(self.waits), 0
             while errors < 2:
                 try:
-                    return parse_json(await self._call(name, key, system, user, max_tokens, errors > 0))
+                    return parse_json(await self._call(name, key, system, user, max_tokens, errors > 0, schema))
                 except httpx.HTTPStatusError as e:
                     status = e.response.status_code
                     log.warning("%s returned %s", name, status)

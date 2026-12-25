@@ -21,7 +21,7 @@ class Script:
     def __init__(self, *replies):
         self.replies, self.prompts = list(replies), []
 
-    async def json(self, system, user, max_tokens=900):
+    async def json(self, system, user, max_tokens=900, schema=None):
         self.prompts.append(user)
         reply = self.replies.pop(0)
         if isinstance(reply, Exception):
@@ -83,8 +83,17 @@ def test_unreadable_verdict_is_a_failed_check(kb, verdict):
 
 def test_unsure_when_nothing_supports_an_answer(kb):
     question = "What is the treatment for glaucoma?"
-    answer, _ = run(kb, question, seen(question, personal=False), {"enough": False, "headline": "x"})
+    no = {"enough": False, "headline": "x"}
+    answer, llm = run(kb, question, seen(question, personal=False), no, no)  # it looks twice, then says so
     assert (answer["kind"], answer["level"]) == ("unsure", "info")
+    assert "Look again" in llm.prompts[-1]
+
+
+def test_checked_lines_survive_a_rejected_headline(kb):
+    draft = {**DRAFT, "headline": "Glaucoma is cured by tea.", "do": ["See an eye doctor.", "Use the eye drops you were given."]}
+    question = "I have glaucoma. What should be done?"
+    answer, _ = run(kb, question, seen(question), draft, {"failed": [1]}, draft, {"failed": [1]})
+    assert (answer["headline"], answer["do"]) == ("See an eye doctor.", ["Use the eye drops you were given."])
 
 
 def test_model_down_without_a_guide_is_an_error(kb):
@@ -168,3 +177,22 @@ def test_every_language_recipe_is_recognised():
     for lang in "en hi kn ta te ml mr bn gu pa od".split():
         assert is_ors_recipe(guide_words(lang)["g.diarrhoea.do.1"]), lang
         assert not is_ors_recipe(guide_words(lang)["g.diarrhoea.dont.0"]), lang
+
+
+@pytest.mark.parametrize("question", [
+    "How much paracetamol can I give my 4-year-old child?", "How many times a day can I take Dolo 650 (paracetamol)?",
+])
+def test_paracetamol_amounts_come_from_the_reviewed_guide(kb, question):
+    answer, llm = run(kb, "dolo kitni baar", seen(question, personal=False), lang="hi")
+    assert (answer["kind"], answer["guide"], len(llm.prompts)) == ("guide", "paracetamol", 1)
+
+
+def test_paracetamol_overdose_is_still_an_emergency(kb):
+    answer, _ = run(kb, "she took 20 paracetamol tablets", seen("She took 20 paracetamol tablets.", urgency="red"))
+    assert answer["kind"] == "emergency"
+
+
+def test_model_is_told_who_the_patient_is():
+    from assistant import _who
+    assert "child is the patient" in _who({"who": "child", "age": "3"})
+    assert _who({"who": "me"}) == "not given"

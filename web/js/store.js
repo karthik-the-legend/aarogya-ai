@@ -1,11 +1,14 @@
 // All personal data stays in this browser's storage.
 const KEY = 'aarogya.v3';
-const EMPTY = { lang: '', voice: true, size: '1', server: '', profile: { age: '', pregnant: false, conditions: [] }, past: [] };
+const EMPTY = { lang: '', voice: true, size: '1', server: '', slow: false, people: {}, past: [] };
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* first run or blocked storage */ }
 
-export const state = { ...EMPTY, ...saved, profile: { ...EMPTY.profile, ...saved.profile } };
+export const state = { ...EMPTY, ...saved };
+if (saved.profile) { state.people = { me: saved.profile, ...state.people }; delete state.profile; } // before 3.1 only one person was kept
+
+export const person = (who) => ({ age: '', pregnant: false, conditions: [], ...state.people[who] });
 
 export function save(changes = {}) {
   Object.assign(state, changes);

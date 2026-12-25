@@ -23,12 +23,15 @@ Ask a health question by speaking or typing in Hindi, Bengali, Marathi, Telugu, 
 - **Ask** by voice or text. The answer says what to do, what to avoid and when to see a doctor, with its sources.
 - **Emergencies** are recognised on the phone itself, before any AI is asked, and show a 108 button with first aid steps.
 - **Check signs**: tick danger signs for a newborn, child, pregnant woman or adult.
-- **First aid**: 19 guides. These, the danger signs and the emergency check work with no internet.
+- **For the family**: say who the question is about (you, a child, mother or father). Age and long-term illness are kept on the phone.
+- **Show to doctor**: turns the questions into a short English note for the clinic.
+- **Common problems**: 12 picture buttons, for people who find typing hard.
+- **First aid**: 20 guides, including how to take paracetamol safely. These, the danger signs and the emergency check work with no internet.
 
 ## Run it on Windows
 
 1. Put your key in a file named `.env`: `SARVAM_API_KEY=your_key` ([get one](https://dashboard.sarvam.ai)). `GEMINI_API_KEY` and `GROQ_API_KEY` are optional backups for answers; voice needs Sarvam.
-2. Double-click `Start Aarogya.bat`, then open http://localhost:8000.
+2. Double-click `Start Aarogya.bat`, then open http://localhost:8765.
 
 On other systems: `pip install -r requirements-server.txt && python backend/main.py`.
 
@@ -37,7 +40,7 @@ On other systems: `pip install -r requirements-server.txt && python backend/main
 ```
 cd mobile
 npm install
-node prepare.mjs http://YOUR-SERVER:8000
+node prepare.mjs http://YOUR-SERVER:8765
 npx cap sync android
 cd android && gradlew assembleDebug
 ```
@@ -57,7 +60,7 @@ Questions are not stored on the server. Past questions stay on the phone.
 
 ## Tests
 
-`python -m pytest tests` needs no network or keys.
+`python -m pytest tests` needs no network or keys. Screens were also checked with [axe-core](https://github.com/dequelabs/axe-core) for accessibility.
 
 ## Limits
 

@@ -163,6 +163,15 @@
    "url": "https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease"
   },
   {
+   "id": "paracetamol",
+   "icon": "pill",
+   "urgent": false,
+   "do": 6,
+   "dont": 4,
+   "source": "NHS, United Kingdom",
+   "url": "https://www.nhs.uk/medicines/paracetamol-for-children/"
+  },
+  {
    "id": "dogbite",
    "icon": "dog",
    "urgent": false,
@@ -412,6 +421,56 @@
    "id": "child",
    "number": "1098",
    "icon": "baby"
+  }
+ ],
+ "topics": [
+  {
+   "id": "fever",
+   "icon": "thermometer"
+  },
+  {
+   "id": "cough",
+   "icon": "wind"
+  },
+  {
+   "id": "stomach",
+   "icon": "utensils-crossed"
+  },
+  {
+   "id": "headache",
+   "icon": "brain"
+  },
+  {
+   "id": "sugar",
+   "icon": "glass-water"
+  },
+  {
+   "id": "bp",
+   "icon": "heart-pulse"
+  },
+  {
+   "id": "loose",
+   "icon": "droplets"
+  },
+  {
+   "id": "periods",
+   "icon": "calendar-days"
+  },
+  {
+   "id": "pregnancy",
+   "icon": "heart-handshake"
+  },
+  {
+   "id": "skin",
+   "icon": "hand"
+  },
+  {
+   "id": "joints",
+   "icon": "bone"
+  },
+  {
+   "id": "sleep",
+   "icon": "moon"
   }
  ]
 }

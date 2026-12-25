@@ -3,15 +3,18 @@
 const BOUNDARY = /[.!?,;\n।]|\band\b|\bbut\b|\balso\b/;
 const WINDOW = 24;
 
+// Some letters (such as Bengali য় or Hindi ज़) can be typed in two ways. Make them one.
+const same = (s) => s.normalize('NFC');
+
 export function compile(data) {
   return {
-    negation: data.negation,
-    offline: (data.offline || []).map(({ guide, words }) => ({ guide, words: new RegExp(words, 'i') })),
+    negation: data.negation.map(same),
+    offline: (data.offline || []).map(({ guide, words }) => ({ guide, words: new RegExp(same(words), 'i') })),
     rules: data.rules.map((r) => ({
       ...r,
-      en: (r.en || []).map((p) => new RegExp(p, 'g')),
-      all: (r.all || []).map((p) => new RegExp(p)),
-      native: r.native || [],
+      en: (r.en || []).map((p) => new RegExp(same(p), 'g')),
+      all: (r.all || []).map((p) => new RegExp(same(p))),
+      native: (r.native || []).map(same),
     })),
   };
 }
@@ -39,11 +42,11 @@ function matches({ negation }, rule, text) {
 
 /** The written guide that fits a question, for when no answer can be fetched. */
 export function offlineGuide(compiled, query) {
-  return classify(compiled, query).guide || compiled.offline.find((g) => g.words.test(query))?.guide || '';
+  return classify(compiled, query).guide || compiled.offline.find((g) => g.words.test(same(query)))?.guide || '';
 }
 
 export function classify(compiled, query) {
-  const text = ` ${query.toLowerCase()} `.replaceAll('’', "'");
+  const text = ` ${same(query).toLowerCase()} `.replaceAll('’', "'");
   for (const level of ['red', 'yellow']) {
     for (const rule of compiled.rules) {
       if (rule.level === level && matches(compiled, rule, text)) {

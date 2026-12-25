@@ -120,6 +120,17 @@ GUIDES = {
    "Go to a doctor if there is blood in the stool, sunken eyes, very little urine, high fever, or if the person cannot drink."],
    ["Do not use more salt than this. Too much salt is dangerous.", "Do not give medicines that stop loose motions to a child."],
    "World Health Organization", WHO + "diarrhoeal-disease"),
+ "paracetamol": ("pill", False, "Taking paracetamol safely", [
+   "Adults: take 1 tablet of 500 mg or 650 mg. Wait at least 6 hours before the next one.",
+   "Do not take more than 4 tablets in 24 hours. If the packet says less, follow the packet.",
+   "Children: use children’s syrup. The dose depends on age and weight, so follow the packet or ask a pharmacist. Wait at least 6 hours between doses.",
+   "Read the packet of every medicine. Dolo, Crocin and Calpol are all paracetamol, and many cold medicines have it too.",
+   "If someone took too much, call 108 now, even if they feel fine.",
+   "See a doctor if the fever lasts more than 2 days."],
+   ["Do not take two medicines that both contain paracetamol.", "Do not give a child an adult tablet.",
+    "Do not give it to a baby under 2 months without a doctor.",
+    "Do not take it without asking a doctor if you have liver disease or drink alcohol often."],
+   "NHS, United Kingdom", "https://www.nhs.uk/medicines/paracetamol-for-children/"),
  "dogbite": ("dog", False, "Dog or animal bite", [
    "Wash the bite with soap and running water for 15 minutes.", "Go to a health centre today for the rabies vaccine. It is free in government hospitals.",
    "Take every dose of the vaccine, even if the wound heals.", "Ask if you also need a tetanus injection."],
@@ -161,11 +172,28 @@ CALLS = {"ambulance": ("108", "ambulance"), "emergency": ("112", "siren"), "advi
          "pregnancy": ("102", "heart-handshake"), "mind": ("14416", "message-circle-heart"),
          "poison": ("1800116117", "flask-conical"), "child": ("1098", "baby")}
 
+# id: (icon, short name, the question it asks)
+TOPICS = {
+ "fever": ("thermometer", "Fever", "I have a fever. What should I do?"),
+ "cough": ("wind", "Cough and cold", "I have a cough and cold. What should I do?"),
+ "stomach": ("utensils-crossed", "Gas and acidity", "I have gas and acidity. What should I do?"),
+ "headache": ("brain", "Headache", "I have a headache. What should I do?"),
+ "sugar": ("glass-water", "Diabetes (sugar)", "What should I eat for diabetes?"),
+ "bp": ("heart-pulse", "High BP", "How can I bring down my high blood pressure?"),
+ "loose": ("droplets", "Loose motions", "I have loose motions. What should I do?"),
+ "periods": ("calendar-days", "Periods", "I have a lot of pain during my periods. What should I do?"),
+ "pregnancy": ("heart-handshake", "Pregnancy", "What should I eat during pregnancy?"),
+ "skin": ("hand", "Itching and skin", "My skin is itching. What should I do?"),
+ "joints": ("bone", "Back and joint pain", "I have back pain. What should I do?"),
+ "sleep": ("moon", "Sleep and worry", "I cannot sleep and I worry a lot. What should I do?"),
+}
+
 UI = {
  "app": "Aarogya", "tagline": "Health help in your language",
  "nav.ask": "Ask", "nav.check": "Check signs", "nav.aid": "First aid", "nav.settings": "Settings",
  "home.title": "What is troubling you?", "home.sub": "Speak or type in your own language.",
- "home.speak": "Tap and speak", "home.type": "Type your question", "home.try": "People often ask",
+ "home.speak": "Tap and speak", "home.type": "Type your question", "home.try": "Tap a problem", "home.more": "More", "topics.title": "Common problems",
+ "for.title": "Who is this for?", "for.me": "Me", "for.child": "Child", "for.mother": "Mother", "for.father": "Father",
  "ex.1": "I have had fever for three days", "ex.2": "My child has loose motions", "ex.3": "What should I eat for diabetes?", "ex.4": "Can I take ibuprofen in dengue?",
  "mic.listening": "Listening…", "mic.stop": "Tap when you finish", "mic.writing": "Writing what you said…", "mic.cancel": "Cancel",
  "mic.denied": "The microphone is blocked. Allow it in your phone settings, or type your question.",
@@ -184,6 +212,8 @@ UI = {
  "ans.unsure": "I do not have a reliable answer to this. Please ask a doctor or health worker.", "ans.unsure.tip": "You can also call 104 for health advice, or ask again in different words.",
  "ans.greeting": "Namaste! I am Aarogya. Ask me about an illness, a medicine, pregnancy, children’s health or food.",
  "ans.other": "I can only help with health questions. Ask me about an illness, a medicine, pregnancy, children’s health or food.",
+ "doc.button": "Show to doctor", "doc.title": "Show this to the doctor", "doc.sub": "The doctor can read this in English.",
+ "conn.server": "Answers are not available right now. First aid and danger signs still work.",
  "err.offline": "No internet. You can still check danger signs and read first aid.", "err.server": "The answer could not be loaded. Please try again.", "err.busy": "Too many questions at once. Please wait a minute.",
  "err.retry": "Try again", "err.audio": "The voice could not be played. Please read the answer.",
  "check.title": "Check for danger signs", "check.sub": "Works without internet. Tap every sign you see.", "check.who": "Who is sick?",
@@ -192,8 +222,8 @@ UI = {
  "check.yellow": "See a doctor today", "check.yellow.body": "These signs need a doctor or health centre within 24 hours. Go sooner if it gets worse.",
  "check.green": "No danger signs right now", "check.green.body": "Keep watching. Check again if something changes. See a doctor if you are worried.", "check.again": "Check again",
  "aid.title": "First aid", "aid.sub": "Works without internet", "aid.dont": "Do not", "aid.other": "Care at home",
- "set.title": "Settings", "set.language": "Language", "set.voice": "Read answers aloud", "set.text": "Text size", "set.small": "Normal", "set.big": "Large", "set.bigger": "Very large",
- "set.about.me": "About me", "set.about.me.sub": "Helps give safer answers. Saved only on this phone and sent with your question.",
+ "set.title": "Settings", "set.language": "Language", "set.voice": "Read answers aloud", "set.slow": "Speak slowly", "set.text": "Text size", "set.small": "Normal", "set.big": "Large", "set.bigger": "Very large",
+ "set.about.me": "About your family", "set.about.me.sub": "Helps give safer answers. Saved only on this phone and sent with your question.",
  "set.age": "Age", "set.pregnant": "Pregnant", "set.conditions": "Long-term illness", "cond.diabetes": "Diabetes", "cond.bp": "High blood pressure", "cond.heart": "Heart disease", "cond.asthma": "Asthma", "cond.kidney": "Kidney disease",
  "set.clear": "Delete my questions", "set.clear.ask": "Delete all your questions from this phone?", "set.cleared": "Your questions were deleted.",
  "set.server": "Server address", "set.server.sub": "The address of the computer that runs Aarogya.", "set.save": "Save", "set.connected": "Connected", "set.notconnected": "Not connected",
@@ -204,7 +234,7 @@ UI = {
 
 
 def main():
-    words, structure = dict(UI), {"guides": [], "signs": {}, "calls": []}
+    words, structure = dict(UI), {"guides": [], "signs": {}, "calls": [], "topics": []}
     for gid, (icon, urgent, title, do, dont, source, url) in GUIDES.items():
         words[f"g.{gid}.title"] = title
         for kind, items in (("do", do), ("dont", dont)):
@@ -213,6 +243,9 @@ def main():
     for who, signs in SIGNS.items():
         structure["signs"][who] = [dict(icon=i, level=l, guide=g) for i, l, g, _ in signs]
         words.update({f"s.{who}.{n}": s[3] for n, s in enumerate(signs)})
+    for tid, (icon, name, question) in TOPICS.items():
+        structure["topics"].append(dict(id=tid, icon=icon))
+        words.update({f"topic.{tid}": name, f"topic.{tid}.ask": question})
     structure["calls"] = [dict(id=k, number=n, icon=i) for k, (n, i) in CALLS.items()]
     (WEB / "i18n").mkdir(parents=True, exist_ok=True)
     (WEB / "content.json").write_text(json.dumps(structure, ensure_ascii=False, indent=1), encoding="utf-8")

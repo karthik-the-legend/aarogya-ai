@@ -1,4 +1,5 @@
 import { speak } from './api.js';
+import { state } from './store.js';
 
 const MAX_SECONDS = 28; // the speech service takes up to 30
 
@@ -77,6 +78,7 @@ export async function read(text, lang) {
         audio.onended = resolve; audio.onerror = () => reject(new Error('audio')); stopped = resolve;
       });
       audio.src = URL.createObjectURL(blob);
+      audio.defaultPlaybackRate = audio.playbackRate = state.slow ? 0.8 : 1; // the pitch stays the same
       await audio.play();
       await ended;
       if (mine !== current) return;
@@ -89,7 +91,7 @@ export async function read(text, lang) {
     const voice = window.speechSynthesis?.getVoices().find((v) => v.lang.toLowerCase().startsWith(code));
     if (!voice) throw e;
     await new Promise((resolve) => {
-      const words = Object.assign(new SpeechSynthesisUtterance(parts.slice(at).join('\n')), { voice, lang: voice.lang, rate: 0.9 });
+      const words = Object.assign(new SpeechSynthesisUtterance(parts.slice(at).join('\n')), { voice, lang: voice.lang, rate: state.slow ? 0.7 : 0.9 });
       words.onend = resolve; words.onerror = resolve;
       window.speechSynthesis.speak(words);
     });

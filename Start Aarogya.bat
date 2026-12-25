@@ -12,11 +12,11 @@ if not exist ".env" (
 )
 echo.
 echo   Aarogya is starting. Keep this window open while you use it.
-echo   On this computer:  http://localhost:8000
-echo   On a phone on the same Wi-Fi, use one of these addresses with :8000 at the end:
+echo   On this computer:  http://localhost:8765
+echo   On a phone on the same Wi-Fi, use one of these addresses with :8765 at the end:
 ipconfig | findstr /c:"IPv4"
 echo.
-if not defined AAROGYA_NO_BROWSER start "" /min cmd /c "ping -n 6 127.0.0.1 >nul & start http://localhost:8000"
+if not defined AAROGYA_NO_BROWSER start "" /min cmd /c "ping -n 6 127.0.0.1 >nul & start http://localhost:8765"
 "env\Scripts\python.exe" backend\main.py
 :failed
 echo.

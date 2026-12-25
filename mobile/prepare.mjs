@@ -1,5 +1,5 @@
 // Copies ../web into www and sets the server the phone app talks to.
-//   node prepare.mjs http://192.168.1.5:8000
+//   node prepare.mjs http://192.168.1.5:8765
 // With no address, uses this computer's Wi-Fi address.
 import { cpSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
@@ -7,7 +7,7 @@ import { networkInterfaces } from 'node:os';
 function wifi() {
   const all = Object.entries(networkInterfaces()).flatMap(([name, list]) => list.filter((a) => a.family === 'IPv4' && !a.internal).map((a) => ({ name, ip: a.address })));
   const pick = all.find((a) => /wi-?fi|wlan/i.test(a.name)) || all.find((a) => /^(192\.168|10)\./.test(a.ip)) || all[0];
-  return pick ? `http://${pick.ip}:8000` : '';
+  return pick ? `http://${pick.ip}:8765` : '';
 }
 
 const server = process.argv[2] || wifi();
