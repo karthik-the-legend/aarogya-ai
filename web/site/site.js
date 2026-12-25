@@ -51,7 +51,7 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 const SAYS = {
   red: ['Emergency', 'The app would show the 108 button straight away.'],
   yellow: ['See a doctor soon', 'The app would answer and say how soon to see a doctor.'],
-  green: ['No danger sign found', 'The app would go on to look for an answer.'],
+  green: ['No danger sign found', 'This does not mean nothing is wrong. This check can miss emergencies, especially in Indian languages. If you are worried, call 112 or 108 now. If it gets worse, check again or see a doctor.'],
 };
 function check() {
   const text = $('say').value.trim();
@@ -60,6 +60,9 @@ function check() {
   const [title, body] = SAYS[level] || SAYS.green;
   $('verdict').className = level;
   $('verdict').replaceChildren(el('b', { textContent: title }), el('span', { textContent: body }));
+  if (!SAYS[level] || level === 'green') {
+    $('verdict').append(el('div', { className: 'calls' }, ...['112', '108'].map((n) => el('a', { className: 'btn', href: `tel:${n}`, textContent: `Call ${n}` }))));
+  }
 }
 $('try').onsubmit = (e) => { e.preventDefault(); check(); };
 $('eg').append(...EXAMPLES.map(([lang, text]) => el('button', { type: 'button', lang, textContent: text, onclick: () => { $('say').value = text; check(); } })));
