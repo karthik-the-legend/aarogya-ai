@@ -67,3 +67,8 @@ export async function health() {
   if (info.app !== 'aarogya') throw new ApiError('server');
   return info;
 }
+
+/** What to ask next about a problem, or that it is an emergency. */
+export async function followUp(body) {
+  return (await call('/api/follow-up', json(body), 30000)).json();
+}
