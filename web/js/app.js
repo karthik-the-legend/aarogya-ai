@@ -1,129 +1,28 @@
-import { ApiError, ask, health, isNative, listen, serverUrl } from './api.js';
+import { ApiError, ask, health, isNative, serverUrl } from './api.js';
+import { pageAssess, pageExample, pageResult } from './assess.js';
+import { bodyView, partList } from './bodyview.js';
 import { h, icon, toast } from './dom.js';
+import { pageDoctor, pageHospital, pageRecords, pageRx, wipeFiles } from './records.js';
 import { person, remember, save, state } from './store.js';
-import { classify, compile, offlineGuide } from './triage.js';
-import { read, record, silence } from './voice.js';
+import { classify, offlineGuide } from './triage.js';
+import { PATIENT, backTo, band, callButton, content, dictate, english, go, guide, guideBody, guideText, languages, lines, list, listenButton, load, newId, openCalls, openNote, rules, section, sendText, sheet, t, telHref, useLanguage } from './ui.js';
+import { silence } from './voice.js';
 
-const LANGS = [
-  ['hi', 'हिन्दी', 'Hindi'], ['bn', 'বাংলা', 'Bengali'], ['mr', 'मराठी', 'Marathi'], ['te', 'తెలుగు', 'Telugu'],
-  ['ta', 'தமிழ்', 'Tamil'], ['gu', 'ગુજરાતી', 'Gujarati'], ['kn', 'ಕನ್ನಡ', 'Kannada'], ['od', 'ଓଡ଼ିଆ', 'Odia'],
-  ['ml', 'മലയാളം', 'Malayalam'], ['pa', 'ਪੰਜਾਬੀ', 'Punjabi'], ['en', 'English', 'English'],
-];
 const app = document.getElementById('app');
-let content, rules, english, words = {};
 let thread = []; // turns on screen: { id, q, lang, level, answer | error | stage }
 let installer = null;
 let who = 'me'; // not saved, so the next question is never about the wrong person
 let reachable = true;
-const PEOPLE = ['me', 'child', 'mother', 'father'];
+const PEOPLE = ['me', 'child', 'mother', 'father', 'other'];
 
-const get = async (path) => (await fetch(path)).json();
-const t = (key, vars = {}) => (words[key] || english[key] || key).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
-const go = (path) => { location.hash = `#/${path}`; };
-const guide = (id) => content.guides.find((g) => g.id === id);
-const lines = (id, kind) => Array.from({ length: guide(id)[kind] }, (_, i) => t(`g.${id}.${kind}.${i}`));
-
-async function useLanguage(lang) {
-  words = lang === 'en' ? english : await get(`data/i18n/${lang}.json`).catch(() => ({}));
-  document.documentElement.lang = lang === 'od' ? 'or' : lang;
-  document.title = t('app');
-}
-
-/* Small pieces */
-
-const telHref = (n) => `tel:${n}`;
-const pretty = (n) => (n === '1800116117' ? '1800 116 117' : n);
-const callButton = (n = '108') => h('a', { class: 'btn call', href: telHref(n) }, icon('phone'), t('call', { n }));
-
-function listenButton(text, lang = state.lang) {
-  const label = h('span', {}, t('ans.listen'));
-  const button = h('button', { class: 'btn gold', type: 'button' }, icon('volume-2'), label);
-  let playing = false;
-  const set = (on) => {
-    playing = on;
-    label.textContent = t(on ? 'ans.stop' : 'ans.listen');
-    button.firstChild.replaceWith(icon(on ? 'square' : 'volume-2'));
-  };
-  const start = async () => {
-    set(true);
-    try { await read(text, lang); } catch { toast(t('err.audio')); }
-    set(false);
-  };
-  button.onclick = () => (playing ? silence() : start());
-  button.start = start;
-  return button;
-}
-
-const list = (cls, name, items) => h('ul', { class: `items ${cls}` }, items.map((x) => h('li', {}, icon(name), h('span', {}, x))));
-const section = (title, cls, name, items) => (items.length ? h('section', {}, h('h3', {}, title), list(cls, name, items)) : null);
-const band = (level, text) => h('div', { class: `band ${level}` },
-  icon({ red: 'siren', yellow: 'triangle-alert', green: 'circle-check', info: 'info' }[level]), h('span', {}, text));
-
-function guideBody(id, heading = 'h3') {
-  const g = guide(id);
-  return [
-    h('ol', { class: 'steps' }, lines(id, 'do').map((x, i) => h('li', {}, h('b', {}, i + 1), h('span', {}, x)))),
-    h('section', {}, h(heading, {}, t('aid.dont')), list('stop', 'ban', lines(id, 'dont'))),
-    h('p', { class: 'note' }, `${t('ans.sources')}: `, h('a', { href: g.url, target: '_blank', rel: 'noopener' }, g.source)),
-  ];
-}
-const guideText = (id) => [t(`g.${id}.title`), ...lines(id, 'do'), `${t('aid.dont')}:`, ...lines(id, 'dont')].join('\n');
-
-/* Emergency numbers */
-
-function openCalls() {
-  const dialog = h('dialog', { 'aria-labelledby': 'calls-title' }, h('div', { class: 'sheet' },
-    h('header', {}, h('h2', { id: 'calls-title' }, t('call.title')),
-      h('button', { class: 'round', type: 'button', 'aria-label': t('close'), onclick: () => dialog.close() }, icon('x'))),
-    callButton('108'),
-    h('a', { class: 'btn wide', href: 'https://www.google.com/maps/search/hospital+near+me', target: '_blank', rel: 'noopener' }, icon('map-pin'), t('call.hospital')),
-    content.calls.map((c) => h('a', { class: 'num', href: telHref(c.number) }, icon(c.icon), h('span', {}, t(`call.${c.id}`)), h('b', {}, pretty(c.number)))),
-    h('p', { class: 'note' }, t('call.note'))));
-  dialog.addEventListener('close', () => dialog.remove());
-  dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
-/* A page in English to show at the clinic */
-
-const NAMES = { hi: 'Hindi', bn: 'Bengali', mr: 'Marathi', te: 'Telugu', ta: 'Tamil', gu: 'Gujarati', kn: 'Kannada', od: 'Odia', ml: 'Malayalam', pa: 'Punjabi', en: 'English' };
-const LEVELS = { red: 'Emergency care now', yellow: 'See a doctor within 24 hours', green: 'Home care for now', info: 'Health information' };
-
-function openNote({ patient, about, items, level, at }) {
-  const facts = [patient, about?.age && `age ${about.age}`, about?.pregnant && 'pregnant', ...(about?.conditions || [])].filter(Boolean).join(', ');
-  const when = new Date(at || Date.now()).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
-  const warning = 'Entered by the patient or family in the Aarogya app. Translated by a computer. Not a diagnosis.';
-  const text = [`Patient: ${facts}`, when, ...items.map((x) => `- ${x.en || x.own}`), `Advice shown: ${LEVELS[level]}`, warning].join('\n');
-  const dialog = h('dialog', { 'aria-labelledby': 'note-title' }, h('div', { class: 'sheet' },
-    h('header', {}, h('h2', { id: 'note-title' }, t('doc.title')),
-      h('button', { class: 'round', type: 'button', 'aria-label': t('close'), onclick: () => dialog.close() }, icon('x'))),
-    h('p', { class: 'note' }, t('doc.sub')),
-    h('div', { class: 'paper', lang: 'en' }, h('p', { class: 'note' }, when), h('dl', {}, h('dt', {}, 'Patient'), h('dd', {}, facts),
-      h('dt', {}, 'Problem'), items.map((x) => h('dd', {}, h('b', {}, x.en || x.own), x.en && x.lang !== 'en' && h('small', {}, `${NAMES[x.lang]}: `, h('span', { lang: x.lang === 'od' ? 'or' : x.lang }, x.own)))),
-      h('dt', {}, 'Advice shown'), h('dd', {}, LEVELS[level])), h('p', { class: 'note' }, warning)),
-    h('button', { class: 'btn wide', type: 'button', onclick: () => sendText(text) }, icon('share-2'), t('ans.share'))));
-  dialog.addEventListener('close', () => dialog.remove());
-  dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
-  document.body.append(dialog);
-  dialog.showModal();
-}
-
-const PATIENT = { me: 'Person using the app', child: 'Child of the person using the app', mother: 'Mother of the person using the app', father: 'Father of the person using the app' };
 const noteButton = (turn) => h('button', { class: 'btn', type: 'button', onclick: () => {
   const same = thread.filter((x) => x.answer && (x.who || 'me') === (turn.who || 'me') && thread.indexOf(x) <= thread.indexOf(turn));
   openNote({ patient: PATIENT[turn.who || 'me'], about: turn.about, level: turn.answer.level, at: turn.at,
     items: (same.length ? same : [turn]).map((x) => ({ own: x.q, en: x.answer.question_en, lang: x.lang })) });
 } }, icon('clipboard-list'), t('doc.button'));
 
-async function sendText(text) {
-  if (navigator.share) await navigator.share({ text }).catch(() => {});
-  else window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
-}
-
 /* Asking */
 
-const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
 function answerText(a) {
   if (a.kind === 'emergency') return [t('red.title'), t('red.body'), a.guide !== 'general' ? guideText(a.guide) : ''].join('\n');
@@ -144,7 +43,7 @@ async function submit(q, { spoken = false, safe = false } = {}) {
   const about = person(who);
   const turn = { id: newId(), q, lang: state.lang, who, about, at: Date.now(), stage: 'understanding' };
   thread.push(turn);
-  if (location.hash === '#/ask' || location.hash === '') render(); else go('ask');
+  if (location.hash === '#/ask') render(); else go('ask');
 
   // The phone checks for an emergency itself, so help shows at once and without internet.
   const local = classify(rules, q);
@@ -247,45 +146,11 @@ function composer(withMic) {
     box, h('button', { class: 'round', type: 'submit', 'aria-label': t('send') }, icon('send-horizontal')));
 }
 
-async function startListening() {
-  silence();
-  if (!navigator.onLine) { toast(t('err.offline')); return; }
-  const big = h('button', { class: 'big', type: 'button', 'aria-label': t('mic.stop') }, icon('square'));
-  const title = h('h2', {}, t('mic.listening'));
-  const tip = h('p', {}, t('mic.stop'));
-  let session;
-  try {
-    session = await record((level) => big.style.setProperty('--level', (1 + Math.min(level * 6, 0.9)).toFixed(2)));
-  } catch { toast(t('mic.denied')); return; }
-  const cancel = h('button', { class: 'plain', type: 'button', onclick: () => session.cancel() }, t('mic.cancel'));
-  const view = h('div', { class: 'listen', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('mic.listening') }, title, big, tip, cancel);
-  big.onclick = session.stop;
-  document.body.append(view);
-  big.focus();
-  const blob = await session.done;
-  if (!blob) { view.remove(); if (!session.wasCancelled()) toast(t('mic.nothing')); return; }
-  title.textContent = t('mic.writing'); tip.remove(); cancel.remove(); big.disabled = true;
-  big.replaceChildren(icon('mic')); big.style.removeProperty('--level');
-  try {
-    const { text } = await listen(blob, state.lang);
-    view.remove();
-    if (text) submit(text, { spoken: true }); else toast(t('mic.nothing'));
-  } catch (e) {
-    view.remove();
-    toast(t(`err.${e.code || 'server'}`));
-  }
-}
+const startListening = () => dictate((text) => submit(text, { spoken: true }));
 
 /* Pages */
 
 const topicTile = (x) => h('button', { class: 'topic', type: 'button', onclick: () => submit(t(`topic.${x.id}.ask`)) }, icon(x.icon), h('span', {}, t(`topic.${x.id}`)));
-
-// Where each common problem sits on web/img/body.webp: side of the label, then
-// how far across from the middle and down, as parts of the picture's size.
-const PINS = [['headache', 'l', -0.035, 0.085], ['fever', 'r', -0.045, 0.135], ['joints', 'r', -0.225, 0.31, 'few'],
-  ['cough', 'l', -0.1, 0.4], ['stomach', 'r', -0.08, 0.55], ['sugar', 'l', -0.03, 0.6, 'few']];
-const pin = ([id, side, x, y, few = '']) => h('button', { class: `pin ${side} ${few}`, type: 'button', style: `--x:${x};--y:${y}`,
-  onclick: () => submit(t(`topic.${id}.ask`)) }, h('span', {}, t(`topic.${id}`)), h('i'));
 
 const forWhom = () => h('fieldset', { class: 'people' }, h('legend', { class: 'sr' }, t('for.title')), PEOPLE.map((p) => h('label', {},
   h('input', { type: 'radio', name: 'who', checked: who === p, onchange: () => { who = p; } }), h('span', {}, t(`for.${p}`)))));
@@ -298,26 +163,39 @@ function strip() {
 const refreshStrip = () => document.getElementById('strip')?.replaceWith(strip());
 const checkServer = () => health().then(() => { reachable = true; }, () => { reachable = false; }).then(refreshStrip);
 
-function pageTopics() {
-  return h('div', { class: 'page' }, h('a', { class: 'back', href: '#/ask' }, icon('chevron-left'), t('back')), h('h1', {}, t('topics.title')),
-    h('p', { class: 'lead' }, t('for.title')), forWhom(), h('div', { class: 'topics' }, content.topics.map(topicTile)));
+const title = (text) => h('h1', {}, text);
+
+function pageHome() {
+  const me = person('me'), tile = (cls, href, name, key, sub) => h('a', { class: `b ${cls}`, href }, icon(name), h('b', {}, t(key)), sub && h('small', {}, t(sub)));
+  return h('div', { class: 'home' }, strip(),
+    h('div', { class: 'hello' }, h('a', { class: 'face', href: '#/me', 'aria-label': t('nav.me') }, me.name ? [...me.name][0].toUpperCase() : icon('user-round')), h('h1', {}, me.name ? t('home.hello.n', { n: me.name }) : t('home.hello')),
+      h('button', { class: 'pill', type: 'button', 'aria-label': t('set.language'), onclick: pickLanguage }, icon('languages'), h('span', {}, t('set.language')))),
+    h('section', { class: 'hero' }, bodyView({ still: true, tag: false }), h('div', {}, h('h2', {}, t('home.start')), h('p', {}, t('home.start.sub')),
+      h('a', { class: 'btn neel', href: '#/assess/new' }, icon('clipboard-plus'), t('ob.start')), state.draft && h('a', { class: 'btn', href: '#/assess' }, icon('rotate-ccw'), t('home.continue')),
+      h('a', { class: 'textlink', href: '#/body' }, t('b.title'), icon('chevron-right')), h('a', { class: 'textlink', href: '#/example' }, t('home.example'), icon('chevron-right')))),
+    h('button', { class: 'b sosline', type: 'button', onclick: openCalls }, icon('siren'), h('b', {}, t('home.emergency')), h('small', {}, '112 · 108')),
+    h('div', { class: 'grid' }, tile('', '#/ask', 'mic', 'home.ask'), tile('', '#/records', 'clipboard-list', 'home.records'), tile('', '#/rx', 'pill', 'home.rx'), tile('', '#/doctor', 'stethoscope', 'home.doctor'),
+      tile('', '#/hospital', 'hospital', 'home.hospital'), tile('', '#/aid', 'shield-plus', 'nav.aid'), tile('wide', '#/check', 'triangle-alert', 'check.title')));
+}
+const pickLanguage = () => { const dialog = sheet(t('set.language'), languages(async (code) => { save({ lang: code }); await useLanguage(code); dialog.close(); render(); })); };
+
+/** The body by itself: turn it, look inside, and start a health check from any part. */
+function pageBody() {
+  let part = '', side = '';
+  const start = h('a', { class: 'btn neel wide', href: '#/assess/new' }, icon('clipboard-plus'), t('b.check')), holder = h('div', {});
+  const set = (id, s) => { part = id; side = s || ''; start.href = part ? `#/assess/part-${part}${side ? `-${side}` : ''}` : '#/assess/new'; holder.replaceChildren(partList(part, side, (a, b) => { set(a, b); view.show(a, b); })); };
+  const view = bodyView({ onpick: set });
+  set('', '');
+  return h('div', { class: 'page bodypage' }, backTo('home'), title(t('b.title')), view, holder, start, h('p', { class: 'note' }, t('set.credit')));
 }
 
 function pageAsk() {
   if (thread.length) {
     return h('div', { class: 'page' }, h('div', { class: 'thread' }, thread.map(drawTurn)), h('div', { class: 'dock' }, composer(true)));
   }
-  const stage = h('section', { class: 'stage', 'aria-label': t('home.try') },
-    h('div', { class: 'view' }, h('img', { src: 'img/body.webp', alt: '', width: 836, height: 1298 })), PINS.map(pin),
-    h('a', { class: 'more', href: '#/topics' }, icon('layout-grid'), t('home.more')));
-  // The pins follow the picture, and the picture follows the space that is left.
-  new ResizeObserver(() => stage.style.setProperty('--tall', `${Math.round(stage.clientHeight * 1.24)}px`)).observe(stage);
-  return h('div', { class: 'home' },
-    h('div', { class: 'intro' }, strip(), h('h1', {}, t('home.title')), h('p', { class: 'lead' }, t('home.sub')), forWhom()),
-    stage,
-    h('div', { class: 'dado' },
-      h('button', { class: 'mic', type: 'button', 'aria-label': t('home.speak'), onclick: startListening }, icon('mic')),
-      h('p', { class: 'mic-label', 'aria-hidden': 'true' }, t('home.speak')), composer(false)));
+  return h('div', { class: 'page asking' }, strip(), title(t('home.title')), h('p', { class: 'lead' }, t('home.sub')), forWhom(),
+    h('button', { class: 'mic-card', type: 'button', onclick: startListening }, h('span', { class: 'mic' }, icon('mic')), h('b', {}, t('home.speak'))),
+    composer(false), h('h2', { class: 'sub' }, t('topics.title')), h('div', { class: 'topics' }, content.topics.map(topicTile)));
 }
 
 function pageCheck(group) {
@@ -363,29 +241,27 @@ function pageAid(id) {
   }
   const tiles = (urgent) => h('div', { class: 'tiles' }, content.guides.filter((g) => g.urgent === urgent)
     .map((g) => h('a', { class: 'tile', href: `#/aid/${g.id}` }, icon(g.icon), t(`g.${g.id}.title`))));
-  return h('div', { class: 'page' }, h('h1', {}, t('aid.title')), h('p', { class: 'lead' }, t('aid.sub')), tiles(true),
+  return h('div', { class: 'page' }, h('h1', {}, t('aid.title')), h('p', { class: 'lead' }, t('aid.sub')),
+    h('a', { class: 'option', href: '#/check' }, icon('triangle-alert'), h('span', {}, t('check.title'), h('small', {}, t('check.sub'))), icon('chevron-right')), tiles(true),
     h('h2', { class: 'sub' }, t('aid.other')), tiles(false));
 }
 
 function pagePast() {
   const open = (p) => { thread = [{ ...p }]; who = p.who || 'me'; go('ask'); };
-  return h('div', { class: 'page' }, h('h1', {}, t('hist.title')), state.past.length
+  return h('div', { class: 'page' }, backTo('records'), h('h1', {}, t('hist.title')), state.past.length
     ? h('div', { style: 'margin-top:1rem' }, state.past.map((p) => h('button', { class: 'past', type: 'button', onclick: () => open(p) },
       h('i', { class: `dot ${p.answer.level}` }), h('span', {}, p.q), icon('chevron-right'))))
     : h('p', { class: 'lead' }, t('hist.empty')));
 }
 
-function languages(onpick) {
-  return h('div', { class: 'langs' }, LANGS.map(([code, own, name]) => h('button', {
-    class: 'lang', type: 'button', lang: code === 'od' ? 'or' : code, 'aria-pressed': String(state.lang === code), onclick: () => onpick(code),
-  }, own, code !== 'en' && h('small', { lang: 'en' }, name))));
-}
 
 let editing = 'me';
 function aboutPeople(toggle, profile, conditions, names) {
   const p = person(editing);
   return h('section', { class: 'group', id: 'people' }, h('h2', {}, t('set.about.me')), h('p', { class: 'note' }, t('set.about.me.sub')),
     h('fieldset', { class: 'people' }, h('legend', { class: 'sr' }, t('set.about.me')), PEOPLE.map((x) => h('label', {}, h('input', { type: 'radio', name: 'editing', checked: editing === x, onchange: () => { editing = x; const next = aboutPeople(toggle, profile, conditions, names); document.getElementById('people').replaceWith(next); next.querySelector('input:checked').focus(); } }), h('span', {}, t(`for.${x}`))))),
+    h('label', { class: 'field stack' }, t('as.name'), h('input', { class: 'text', maxlength: 60, autocomplete: 'off', value: p.name, onchange: (e) => profile({ name: e.target.value.trim() }) })),
+    editing === 'me' && h('label', { class: 'field stack' }, t('as.city'), h('input', { class: 'text', maxlength: 60, value: state.city, onchange: (e) => save({ city: e.target.value.trim() }) })),
     h('label', { class: 'field' }, t('set.age'), h('input', { class: 'text short', type: 'number', min: 0, max: 120, inputmode: 'numeric', value: String(p.age), onchange: (e) => profile({ age: e.target.value }) })),
     (editing === 'me' || editing === 'mother') && toggle(t('set.pregnant'), p.pregnant, (e) => profile({ pregnant: e.target.checked })),
     h('h3', {}, t('set.conditions')), conditions.map((c) => toggle(t(`cond.${c}`), p.conditions.includes(names[c] || c), (e) => {
@@ -409,8 +285,12 @@ function pageSettings() {
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog); dialog.showModal();
   };
+  const wipe = () => {
+    const dialog = sheet(t('set.wipe.ask'), h('button', { class: 'btn call', type: 'button', onclick: async () => { save({ past: [], checks: [], draft: null, people: {}, city: '' }); thread = []; await wipeFiles().catch(() => {}); dialog.close(); toast(t('set.wiped')); render(); } }, t('yes')), h('button', { class: 'btn wide', type: 'button', onclick: () => dialog.close() }, t('no')));
+  };
   if (isNative) test();
-  return h('div', { class: 'page' }, h('h1', { style: 'margin-bottom:1rem' }, t('set.title')),
+  return h('div', { class: 'page' }, h('h1', { style: 'margin-bottom:1rem' }, t('nav.me')),
+    h('div', { class: 'grid' }, [['records', 'clipboard-list', 'home.records'], ['rx', 'pill', 'home.rx']].map(([to, i, k]) => h('a', { class: 'b', href: `#/${to}` }, icon(i), h('b', {}, t(k))))),
     isNative && h('section', { class: 'group' }, h('h2', {}, t('set.server')), h('p', { class: 'note' }, t('set.server.sub')), address,
       h('div', { class: 'row' }, h('button', { class: 'btn neel', type: 'button', onclick: () => {
         const url = address.value.trim(); save({ server: url && !/^https?:\/\//.test(url) ? `http://${url}` : url }); address.value = serverUrl(); test();
@@ -424,13 +304,25 @@ function pageSettings() {
     aboutPeople(toggle, profile, conditions, names),
     h('section', { class: 'group' }, h('button', { class: 'btn', type: 'button', onclick: () => go('past') }, icon('history'), t('hist.title')),
       h('button', { class: 'btn', type: 'button', onclick: clear }, icon('trash-2'), t('set.clear')),
+      h('button', { class: 'btn', type: 'button', onclick: wipe }, icon('trash-2'), t('set.wipe')),
       installer && h('button', { class: 'btn neel', type: 'button', onclick: () => installer.prompt() }, icon('plus'), t('set.install'))),
-    h('section', { class: 'group' }, h('h2', {}, t('set.about')), h('p', {}, t('set.about.text')), h('p', { class: 'note' }, t('set.privacy'))));
+    h('section', { class: 'group' }, h('h2', {}, t('set.about')), h('p', {}, t('set.about.text')), h('p', { class: 'note' }, t('set.privacy')), h('p', { class: 'note' }, t('set.credit'))));
 }
 
 function welcome() {
-  app.replaceChildren(h('div', { class: 'welcome' }, h('div', {}, h('header', {}, h('img', { src: 'icons/icon.svg', alt: '' }), h('h1', {}, 'Aarogya')),
+  app.replaceChildren(h('div', { class: 'welcome' }, h('div', {}, h('header', {}, h('img', { src: 'icons/mark.svg', alt: '' }), h('h1', {}, 'Aarogya')),
     languages(async (code) => { save({ lang: code }); await useLanguage(code); render(); }))));
+}
+
+let slide = 1;
+function onboarding() {
+  const done = () => { save({ seen: true }); render(); };
+  const art = slide === 1 ? h('div', { class: 'art words', 'aria-hidden': 'true' }, ['ಕನ್ನಡ', 'తెలుగు', 'தமிழ்', 'हिन्दी', 'മലയാളം', 'English'].map((x) => h('span', {}, x)), h('i', { class: 'mic' }, icon('mic')))
+    : slide === 2 ? h('div', { class: 'art' }, bodyView({ still: true, part: 'nose', tag: false })) : h('div', { class: 'art help', 'aria-hidden': 'true' }, [['hand-heart', 'rs.care'], ['triangle-alert', 'rs.warn'], ['stethoscope', 'rs.when']].map(([i, k]) => h('p', {}, icon(i), t(k))));
+  app.replaceChildren(h('main', { class: 'onboard' }, h('button', { class: 'quiet', type: 'button', onclick: done }, t('ob.skip')), art,
+    h('div', {}, h('h1', {}, t(`ob.${slide}`)), h('p', { class: 'lead' }, t(`ob.${slide}.sub`)), h('p', { class: 'dots', 'aria-label': `${slide} / 3`, role: 'img' }, [1, 2, 3].map((x) => h('i', { class: x === slide ? 'on' : '' }))),
+      h('button', { class: 'btn neel wide', type: 'button', onclick: () => { if (slide === 3) done(); else { slide += 1; onboarding(); } } }, t(slide === 3 ? 'ob.start' : 'ob.next')))));
+  scrollTo(0, 0);
 }
 
 const resize = () => {
@@ -438,27 +330,29 @@ const resize = () => {
   document.documentElement.dataset.text = Number(state.size) > 1 ? 'big' : '';
 };
 
+const PAGES = { home: pageHome, assess: pageAssess, result: pageResult, example: pageExample, body: pageBody, ask: pageAsk, check: pageCheck, aid: pageAid, records: pageRecords, rx: pageRx, doctor: pageDoctor, hospital: pageHospital, past: pagePast, me: pageSettings, settings: pageSettings };
+const TAB = { check: 'aid', past: 'me', records: 'me', rx: 'me', settings: 'me', example: 'home', result: 'assess', body: 'home', doctor: 'home', hospital: 'home' };
+
 function render() {
   if (!state.lang) { welcome(); return; }
-  const [page = 'ask', arg] = location.hash.replace(/^#\//, '').split('/').filter(Boolean);
-  const pages = { ask: pageAsk, check: pageCheck, aid: pageAid, settings: pageSettings, past: pagePast, topics: pageTopics };
-  const tab = { past: 'settings', topics: 'ask' }[page] || page;
-  app.replaceChildren(h('div', { class: 'shell' },
-    h('header', { class: 'top' }, h('div', { class: 'brand' }, h('img', { src: 'icons/icon.svg', alt: '' }), h('span', {}, t('app'))),
+  if (!state.seen && !state.past.length && !location.hash) { onboarding(); return; }
+  const [asked, arg] = location.hash.replace(/^#\//, '').split('/').filter(Boolean);
+  const page = PAGES[asked] ? asked : 'home', tab = TAB[page] || page;
+  app.replaceChildren(h('div', { class: 'shell', 'data-page': page },
+    h('header', { class: 'top' }, h('a', { class: 'brand', href: '#/home' }, h('img', { src: 'icons/mark.svg', alt: '' }), h('span', {}, t('app'))),
       page === 'ask' && thread.length > 0 && h('button', { class: 'pill', type: 'button', 'aria-label': t('new'), onclick: () => { silence(); thread = []; who = 'me'; render(); } }, icon('plus')),
       page === 'ask' && !thread.length && state.past.length > 0 && h('a', { class: 'pill', href: '#/past', 'aria-label': t('hist.title') }, icon('history')),
-      h('button', { class: 'pill sos', type: 'button', 'aria-label': `108. ${t('call.title')}`, onclick: openCalls }, icon('phone'), '108')),
-    h('main', {}, (pages[page] || pageAsk)(arg)),
-    h('nav', { class: 'nav' }, [['ask', 'mic'], ['check', 'stethoscope'], ['aid', 'shield-plus'], ['settings', 'settings']]
-      .map(([id, name]) => h('a', { href: `#/${id}`, 'aria-current': tab === id ? 'page' : null }, icon(name), t(`nav.${id}`))))));
+      h('button', { class: 'pill sos', type: 'button', 'aria-label': `112, 108. ${t('call.title')}`, onclick: openCalls }, icon('phone'), '112 · 108')),
+    h('main', {}, PAGES[page](arg)),
+    h('nav', { class: 'nav' }, h('div', {}, [['home', 'house'], ['ask', 'mic'], ['assess', 'clipboard-plus', 'nav.health'], ['aid', 'shield-plus'], ['me', 'user-round']]
+      .map(([id, name, key]) => h('a', { href: `#/${id}`, 'aria-current': tab === id ? 'page' : null }, icon(name), h('span', {}, t(key || `nav.${id}`))))))));
   if (page === 'ask' && thread.length) document.getElementById(thread.at(-1).id)?.scrollIntoView();
   else scrollTo(0, 0);
 }
 
 async function start() {
   resize();
-  const [structure, triage, en] = await Promise.all([get('data/content.json'), get('data/triage.json'), get('data/i18n/en.json')]);
-  content = structure; rules = compile(triage); english = en;
+  await load();
   if (state.lang) await useLanguage(state.lang);
   addEventListener('hashchange', () => { silence(); render(); });
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; });

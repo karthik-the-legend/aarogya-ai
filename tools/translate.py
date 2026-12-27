@@ -1,6 +1,7 @@
 """Translate web/data/i18n/en.json into the other ten languages and double-check the result.
 
     python tools/translate.py            translate what is new or changed
+    python tools/translate.py --site     the same for the website's own words (web/site/i18n)
     python tools/translate.py --check    back-translate first aid and danger signs, report meaning changes
 
 Hand corrections belong in web/data/i18n/overrides.json; they always win.
@@ -65,11 +66,14 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--lang", nargs="*", default=[c for c in LANGUAGES if c != "en"])
+    ap.add_argument("--site", action="store_true")
+    ap.add_argument("--only", nargs="*", help="with --check: the beginnings of the keys to check")
     args = ap.parse_args()
-    en = json.loads((DIR / "en.json").read_text(encoding="utf-8"))
-    memory_path = ROOT / "tools" / "translated_from.json"  # which English each translation was made from
+    folder = ROOT / "web" / "site" / "i18n" if args.site else DIR
+    en = json.loads((folder / "en.json").read_text(encoding="utf-8"))
+    memory_path = ROOT / "tools" / ("site_translated_from.json" if args.site else "translated_from.json")  # which English each translation was made from
     memory = json.loads(memory_path.read_text(encoding="utf-8")) if memory_path.exists() else {}
-    overrides_path = DIR / "overrides.json"
+    overrides_path = folder / "overrides.json"
     overrides = json.loads(overrides_path.read_text(encoding="utf-8")) if overrides_path.exists() else {}
 
     async with httpx.AsyncClient(timeout=90) as client:
@@ -85,14 +89,14 @@ async def main():
                 return lang, items, {}
 
         def load(lang):
-            path = DIR / f"{lang}.json"
+            path = folder / f"{lang}.json"
             return json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
 
         table = {lang: load(lang) for lang in args.lang}
         report = {}
         for lang in args.lang:
             if args.check:
-                keys = [k for k in en if k.startswith(("g.", "s.", "check.", "red.")) and k in table[lang]]
+                keys = [k for k in en if (args.site or k.startswith(tuple(args.only or ("g.", "s.", "check.", "red.")))) and k in table[lang]]
                 chunks = [{k: {"en": en[k], "tr": table[lang][k]} for k in keys[i:i + BATCH]} for i in range(0, len(keys), BATCH)]
             else:
                 keys = [k for k in en if k not in table[lang] or memory.get(lang, {}).get(k) != en[k]]
@@ -111,12 +115,13 @@ async def main():
                         memory.setdefault(lang, {})[k] = source
             if args.check:
                 continue
-            words = {k: overrides.get(lang, {}).get(k, table[lang][k]) for k in en if k in table[lang]}
-            (DIR / f"{lang}.json").write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
+            own = {**table[lang], **overrides.get(lang, {})}
+            words = {k: own[k] for k in en if k in own}
+            (folder / f"{lang}.json").write_text(json.dumps(words, ensure_ascii=False, indent=1), encoding="utf-8")
             memory_path.write_text(json.dumps(memory, ensure_ascii=False), encoding="utf-8")
             print(lang, len(words), "of", len(en), "missing:", [k for k in en if k not in words][:8], flush=True)
         if args.check:
-            (ROOT / "tools" / "translation_report.json").write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
+            (ROOT / "tools" / ("site_translation_report.json" if args.site else "translation_report.json")).write_text(json.dumps(report, ensure_ascii=False, indent=1), encoding="utf-8")
             print({lang: len(p) for lang, p in report.items()})
 
 

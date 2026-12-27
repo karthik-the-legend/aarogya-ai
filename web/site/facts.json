@@ -1,0 +1,55 @@
+{
+ "facts": [
+  {
+   "value": "58,000",
+   "key": "fact.snake",
+   "source": "Million Death Study, eLife, 2020",
+   "url": "https://elifesciences.org/articles/54076"
+  },
+  {
+   "value": "11.4%",
+   "key": "fact.sugar",
+   "source": "ICMR-INDIAB, The Lancet Diabetes & Endocrinology, 2023",
+   "url": "https://researcher.manipal.edu/en/publications/metabolic-non-communicable-disease-health-report-of-india-the-icm/"
+  },
+  {
+   "value": "35.5%",
+   "key": "fact.bp",
+   "source": "ICMR-INDIAB, The Lancet Diabetes & Endocrinology, 2023",
+   "url": "https://researcher.manipal.edu/en/publications/metabolic-non-communicable-disease-health-report-of-india-the-icm/"
+  },
+  {
+   "value": "18%",
+   "key": "fact.phone",
+   "source": "IAMAI and Kantar, 2025, reported by Business Today",
+   "url": "https://www.businesstoday.in/technology/news/story/indias-internet-user-base-tops-950-million-as-rural-growth-ai-drive-adoption-513353-2026-01-29"
+  }
+ ],
+ "sources": [
+  {
+   "name": "MedlinePlus, US National Institutes of Health",
+   "topics": 1001,
+   "url": "https://medlineplus.gov/"
+  },
+  {
+   "name": "World Health Organization",
+   "topics": 45,
+   "url": "https://www.who.int/news-room/fact-sheets"
+  },
+  {
+   "name": "US Centers for Disease Control and Prevention",
+   "topics": 4,
+   "url": "https://www.cdc.gov/"
+  },
+  {
+   "name": "NHS, United Kingdom",
+   "topics": 1,
+   "url": "https://www.nhs.uk/"
+  },
+  {
+   "name": "Tele-MANAS, Government of India",
+   "topics": 1,
+   "url": "https://telemanas.mohfw.gov.in/"
+  }
+ ]
+}

@@ -14,12 +14,14 @@ pinned: false
 
 Ask a health question by speaking or typing in Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Odia, Malayalam, Punjabi or English. Aarogya answers aloud, in the same language, from trusted health sources.
 
-| Home | Answer | First aid | Emergency |
-|---|---|---|---|
-| ![Home](docs/screenshots/v3/home.png) | ![Answer](docs/screenshots/v3/answer.png) | ![First aid](docs/screenshots/v3/aid.png) | ![Emergency](docs/screenshots/v3/emergency.png) |
+![The app: home in English and Hindi, an example summary in Tamil, and the emergency screen in Hindi](docs/screenshots/v4/app-phone.png)
 
 ## What it does
 
+- **Health check**: urgent signs first, then one simple question at a time, then a summary: body part, what it may be, general care, warning signs and when to see a doctor. It never names a medicine or a dose.
+- **3D body**: real anatomy that turns, zooms and shows the inside. The part someone talks about lights up.
+- **Prescriptions and reports**: photos kept only on the phone. The app never reads or changes them.
+- **Doctors and hospitals**: links to eSanjeevani and the phone's map.
 - **Ask** by voice or text. The answer says what to do, what to avoid and when to see a doctor, with its sources.
 - **Emergencies** are recognised on the phone itself, before any AI is asked, and show a 108 button with first aid steps.
 - **Check signs**: tick danger signs for a newborn, child, pregnant woman or adult.
@@ -27,7 +29,6 @@ Ask a health question by speaking or typing in Hindi, Bengali, Marathi, Telugu, 
 - **Show to doctor**: turns the questions into a short English note for the clinic.
 - **Common problems**: 12 picture buttons, for people who find typing hard.
 - **First aid**: 20 guides, including how to take paracetamol safely. These, the danger signs and the emergency check work with no internet.
-- **Body map**: tap the head, chest, stomach or a joint on a see-through body. The picture is drawn by `tools/body_art.py`, with no outside artwork.
 - **[Website](https://karthik-the-legend.github.io/aarogya-ai/site/)**: `web/site/`, served at `/site/` and copied to the `gh-pages` branch. Its danger check runs the app's own rules in the browser.
 
 ## Run it on Windows
@@ -74,6 +75,7 @@ Questions are not stored on the server. Past questions stay on the phone.
 ## Sources and licences
 
 - MedlinePlus health topics (US National Library of Medicine, public domain) and WHO fact sheets (CC BY-NC-SA 3.0 IGO, **non-commercial**), plus the CDC, NIH and WHO documents in `data/`.
+- 3D body: BodyParts3D, © The Database Center for Life Science, licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Made smaller and joined by `tools/anatomy.py`; the shorts were added. Drawn with three.js (MIT).
 - Font: Anek, SIL Open Font License. Icons: Lucide, ISC.
 
 ---

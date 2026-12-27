@@ -1,16 +1,16 @@
 // Keeps the whole app available offline. Pages and data: network first, so
 // updates arrive; fonts and icons: cache first, they do not change.
-const CACHE = 'aarogya-3.2.1';
+const CACHE = 'aarogya-4.1.0';
 const LANGS = ['en', 'hi', 'kn', 'ta', 'te', 'ml', 'mr', 'bn', 'gu', 'pa', 'od'];
 const FILES = [
-  './', 'css/app.css', 'css/fonts.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/sprite.svg', 'icons/icon-192.png', 'img/body.webp',
-  ...['app', 'api', 'config', 'dom', 'store', 'triage', 'voice'].map((f) => `js/${f}.js`),
+  './', 'css/app.css', 'css/fonts.css', 'manifest.webmanifest', 'icons/icon.svg', 'icons/mark.svg', 'icons/sprite.svg', 'icons/icon-192.png', 'img/body.dat', 'js/vendor/three.js', 'data/demo.json',
+  ...['anatomy', 'app', 'api', 'assess', 'bodyview', 'config', 'dom', 'records', 'regions', 'store', 'triage', 'ui', 'voice'].map((f) => `js/${f}.js`),
   'data/content.json', 'data/triage.json', ...LANGS.map((l) => `data/i18n/${l}.json`),
 ];
 
 self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(
-  caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+  caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('aarogya-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
 ));
 
 const keep = async (request, response) => {
@@ -23,6 +23,6 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || url.origin !== location.origin || /\/api\/|\/site\/|\.apk$/.test(url.pathname)) return;
   const stored = () => caches.match(e.request, { ignoreSearch: true });
   const network = () => fetch(e.request).then((r) => keep(e.request, r));
-  if (/\/(fonts|icons|img)\//.test(url.pathname)) e.respondWith(stored().then((r) => r || network()));
+  if (/\/(fonts|icons|img|vendor)\//.test(url.pathname)) e.respondWith(stored().then((r) => r || network()));
   else e.respondWith(network().catch(() => stored()));
 });

@@ -37,7 +37,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("aarogya")
 
-VERSION = "3.2.1"
+VERSION = "4.1.0"
 MAX_AUDIO = 6 * 1024 * 1024
 PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "40"))
 
@@ -93,7 +93,7 @@ class Turn(BaseModel):
 
 
 class Profile(BaseModel):
-    who: Literal["me", "child", "mother", "father"] = "me"
+    who: Literal["me", "child", "mother", "father", "other"] = "me"
     age: str = Field("", max_length=40)
     pregnant: bool = False
     conditions: list[str] = Field([], max_length=8)
@@ -104,12 +104,41 @@ class Profile(BaseModel):
         return [c[:40] for c in v]
 
 
+Short = Field("", max_length=300)
+
+
+class Details(BaseModel):
+    """What the guided assessment collected. Used for this answer only and never stored."""
+    sex: Literal["", "female", "male", "other"] = ""
+    place_on_body: str = Short
+    symptoms: list[str] = Field([], max_length=16)
+    started: str = Short
+    change: str = Short
+    severity: str = Short
+    pattern: str = Short
+    better_or_worse_with: str = Short
+    had_before: str = Short
+    already_taken: str = Short
+    medicines_now: str = Short
+    allergies: str = Short
+    past_operations: str = Short
+    smoking_or_alcohol: str = Short
+    illness_in_family: str = Short
+    follow_up_answers: list[str] = Field([], max_length=4)
+
+    @field_validator("symptoms", "follow_up_answers")
+    @classmethod
+    def short(cls, v):
+        return [x[:300] for x in v]
+
+
 class AskRequest(BaseModel):
     query: str = Field(min_length=1, max_length=600)
     lang: Lang = "en"
     history: list[Turn] = Field([], max_length=6)
     profile: Profile = Profile()
     not_emergency: bool = False  # the person dismissed the emergency screen
+    details: Details | None = None  # set by the guided assessment
 
     @field_validator("query")
     @classmethod
@@ -117,6 +146,12 @@ class AskRequest(BaseModel):
         if not v.strip():
             raise ValueError("empty question")
         return v.strip()
+
+
+class FollowUpRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=600)
+    lang: Lang = "en"
+    profile: Profile = Profile()
 
 
 class SpeakRequest(BaseModel):
@@ -131,7 +166,8 @@ async def ask(body: AskRequest, request: Request):
         started, last = time.monotonic(), {}
         try:
             async for event in request.app.state.assistant.ask(
-                body.query, body.lang, [t.model_dump() for t in body.history], body.profile.model_dump(), body.not_emergency
+                body.query, body.lang, [t.model_dump() for t in body.history],
+                {**body.profile.model_dump(), "details": body.details.model_dump() if body.details else None}, body.not_emergency, body.details is not None
             ):
                 last = event
                 yield json.dumps(event, ensure_ascii=False) + "\n"
@@ -147,6 +183,15 @@ async def ask(body: AskRequest, request: Request):
                  last.get("level"), last.get("removed"), time.monotonic() - started)
 
     return StreamingResponse(events(), media_type="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
+
+
+@app.post("/api/follow-up")
+async def follow_up(body: FollowUpRequest, request: Request):
+    """Which part of the body, which symptoms, and what to ask next; or an emergency."""
+    try:
+        return await request.app.state.assistant.follow_up(body.text.strip(), body.lang, body.profile.model_dump())
+    except LLMUnavailable as e:
+        raise HTTPException(503, "no answer") from e
 
 
 @app.post("/api/listen")
@@ -181,7 +226,7 @@ async def health(request: Request):
 
 
 # Windows takes these from the registry, where they are often missing or wrong.
-for kind, ext in (("font/woff2", ".woff2"), ("image/webp", ".webp"), ("application/manifest+json", ".webmanifest"), ("text/javascript", ".js")):
+for kind, ext in (("font/woff2", ".woff2"), ("image/webp", ".webp"), ("application/manifest+json", ".webmanifest"), ("text/javascript", ".js"), ("model/gltf-binary", ".glb")):
     mimetypes.add_type(kind, ext)
 
 

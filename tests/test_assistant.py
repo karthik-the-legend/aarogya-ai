@@ -196,3 +196,39 @@ def test_model_is_told_who_the_patient_is():
     from assistant import _who
     assert "child is the patient" in _who({"who": "child", "age": "3"})
     assert _who({"who": "me"}) == "not given"
+
+
+# The guided assessment
+
+SKETCH = {"enough": True, "headline": "This may be associated with a common cold.",
+          "possible": ["Common cold: it often starts with a runny nose.", "Hay fever: take cetirizine tablets."],
+          "do": ["Rest, so your body can recover.", "Take paracetamol for fever.", "Drink 200 ml of water."], "avoid": [], "doctor": ["Trouble breathing"], "ask": [], "used": [1]}
+
+
+def test_assessment_never_names_a_medicine_or_an_amount(kb):
+    answer, llm = run(kb, "runny nose", seen("I have a runny nose. What should be done?", topics=["Common Cold"]), SKETCH, {"failed": []}, assess=True)
+    assert answer["possible"] == ["Common cold: it often starts with a runny nose."]
+    assert answer["do"] == ["Rest, so your body can recover."] and answer["doctor"] == ["Trouble breathing"]
+    assert "[possible]" in llm.prompts[-1]
+
+
+def test_assessment_keeps_the_emergency_rules(kb):
+    answer, llm = run(kb, "சாப்பாடு வேண்டாம், பாம்பு கடித்து விட்டது", assess=True)
+    assert (answer["kind"], llm.prompts) == ("emergency", [])
+
+
+def follow(kb, text, *replies, lang="en"):
+    llm = Script(*replies)
+    return asyncio.run(Assistant(llm, kb).follow_up(text, lang, {})), llm
+
+
+def test_follow_up_stops_for_an_emergency(kb):
+    assert follow(kb, "chest pain and sweating")[0]["kind"] == "emergency"
+    assert follow(kb, "she feels odd", {"question": "She feels odd.", "urgency": "red"})[0]["kind"] == "emergency"
+
+
+def test_follow_up_keeps_only_usable_questions(kb):
+    reply = {"question": "I have a runny nose.", "health": True, "urgency": "green", "region": "left nostril", "symptoms": ["Runny nose"],
+             "q1": "Do your eyes itch?", "a1": ["Yes", "No"], "q2": "Did a tablet help?", "a2": ["Yes", "No"], "q3": "Any fever?", "a3": ["Yes"]}
+    got, _ = follow(kb, "runny nose", reply)
+    assert got["region"] == "whole_body" and [q["q"] for q in got["questions"]] == ["Do your eyes itch?"]
