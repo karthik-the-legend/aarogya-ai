@@ -1,0 +1,29 @@
+/* The design system: colours, type, space, corners and movement for the app and the website.
+   Red, amber and green mean urgency and nothing else, always together with an icon and words. */
+:root {
+  color-scheme: light;
+  --primary: #00796f; --primary-press: #005b54; --on-primary: #fff; --subtle: #e1f5f0; --on-subtle: #00574f; --accent: #35d6ad;
+  --bg: #f5f8fa; --surface: #fff; --raised: #fff; --heading: #10233c; --text: #263b50; --muted: #526477; --line: #dee7eb; --edge: #74889a;
+  --danger: #c92336; --on-danger: #fff; --danger-bg: #fff0f1; --danger-ink: #a5182a; --danger-line: #f0c4c9;
+  --warn: #a65300; --warn-bg: #fff5e5; --warn-ink: #7d3f00; --warn-line: #f0d5ab; --info: #245db0; --info-bg: #edf3fc; --ok: #17663f; --ok-bg: #e6f5ec; --ok-line: #b9dfc9;
+  --stage: linear-gradient(#f7fcfb, #dcefeb); --hero: linear-gradient(165deg, #dcf3ee, #f3fbf9 62%, #fff);
+  --shade: 0 1px 2px rgb(16 35 60 / .05); --lift: 0 2px 4px rgb(16 35 60 / .05), 0 12px 32px rgb(16 35 60 / .09); --veil: rgb(9 21 36 / .5);
+  --r-s: .75rem; --r-m: 1rem; --r-l: 1.25rem; --r-xl: 1.75rem;
+  --press: 120ms; --pick: 180ms; --card: 220ms; --screen: 280ms; --sheet: 340ms; --ease: cubic-bezier(.2, .7, .2, 1);
+  --others: "Noto Sans Devanagari", "Noto Sans Bengali", "Noto Sans Telugu", "Noto Sans Tamil", "Noto Sans Gujarati", "Noto Sans Kannada", "Noto Sans Oriya", "Noto Sans Malayalam", "Noto Sans Gurmukhi", system-ui, sans-serif;
+  --lead: 1.5; --tight: 1.27;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --primary: #5ee4c3; --primary-press: #8ff0d8; --on-primary: #06281f; --subtle: #17403f; --on-subtle: #a5f2de; --accent: #5ee4c3;
+  --bg: #091524; --surface: #132438; --raised: #1a3046; --heading: #f3f8fc; --text: #dce7ef; --muted: #a9bbcb; --line: #294158; --edge: #7089a1;
+  --danger: #ff7585; --on-danger: #2b0308; --danger-bg: #3a1822; --danger-ink: #ffb3bc; --danger-line: #74323f;
+  --warn: #ffc270; --warn-bg: #362812; --warn-ink: #ffd9a3; --warn-line: #6b4f22; --info: #9cc3ff; --info-bg: #172c4a; --ok: #8ce0b1; --ok-bg: #12332a; --ok-line: #28624a;
+  --stage: linear-gradient(#1b3247, #10263a); --hero: linear-gradient(165deg, #15393f, #132c3e 60%, #132438);
+  --shade: none; --lift: 0 12px 32px rgb(0 0 0 / .35); --veil: rgb(2 8 16 / .7);
+}
+/* Each language names its own letters first, so shared marks come from the right font. Indian scripts get taller lines. */
+:root, :lang(en) { --body-font: "Inter", var(--others); --head-font: "Plus Jakarta Sans", "Inter", var(--others); }
+:lang(hi), :lang(mr) { --script: "Noto Sans Devanagari"; } :lang(bn) { --script: "Noto Sans Bengali"; } :lang(te) { --script: "Noto Sans Telugu"; } :lang(ta) { --script: "Noto Sans Tamil"; }
+:lang(gu) { --script: "Noto Sans Gujarati"; } :lang(kn) { --script: "Noto Sans Kannada"; } :lang(or) { --script: "Noto Sans Oriya"; } :lang(ml) { --script: "Noto Sans Malayalam"; } :lang(pa) { --script: "Noto Sans Gurmukhi"; }
+:is(:lang(hi), :lang(mr), :lang(bn), :lang(te), :lang(ta), :lang(gu), :lang(kn), :lang(or), :lang(ml), :lang(pa)) { --body-font: "Inter", var(--script), var(--others); --head-font: "Plus Jakarta Sans", var(--script), var(--others); --lead: 1.65; --tight: 1.45; }

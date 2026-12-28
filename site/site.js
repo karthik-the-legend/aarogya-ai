@@ -4,10 +4,12 @@ import { compile } from '../js/triage.js';
 import { save, state } from '../js/store.js';
 import { callLink, el, guideSteps, guideText, icon, mountCheck } from './check.js';
 
-const PINS = [['headache', 'l', -0.035, 0.085], ['fever', 'r', -0.045, 0.135], ['joints', 'r', -0.195, 0.305],
-  ['cough', 'l', -0.1, 0.4], ['stomach', 'r', -0.08, 0.55], ['sugar', 'l', -0.03, 0.6]];
-const QUICK = [['chest_pain', 'chest'], ['unconscious', 'head'], ['breathing', 'breath'], ['snakebite', 'leg'], ['diarrhoea', 'belly']]; // on the homepage, with a picture of the body part
-const GUIDE = { fever: 'high_fever', loose: 'diarrhoea', pregnancy: 'pregnancy' }; // topics that have a written guide
+// Problems on the flat body, in percent from its left and top. The list beside it has all of them.
+const PINS = [['headache', 50, 5.5], ['cough', 50, 23], ['stomach', 50, 34], ['joints', 58.3, 71]];
+const QUICK = ['chest_pain', 'breathing', 'unconscious', 'bleeding', 'snakebite', 'burns'];
+const GUIDE = { fever: 'high_fever', loose: 'diarrhoea', pregnancy: 'pregnancy' }; // problems with their own written guide
+const NEAR = { cough: ['breathing', 'high_fever'], stomach: ['diarrhoea'], headache: ['stroke', 'high_fever'], bp: ['stroke', 'chest_pain'], skin: ['allergy'], sleep: ['crisis'] }; // guides that belong beside a problem
+const PIC = { headache: 'head', cough: 'breath', stomach: 'belly', loose: 'belly', bp: 'heart', joints: 'knee', skin: 'skin' };
 const PAGES = ['home', 'check', 'aid', 'problems', 'about'];
 const $ = (id) => document.getElementById(id);
 const all = (q) => document.querySelectorAll(q);
@@ -17,7 +19,7 @@ const CODES = [...$('lang').options].map((o) => o.value);
 
 /* ---- colours ---- */
 const darks = all('.dark');
-const paint = (on) => { document.documentElement.dataset.theme = on ? 'dark' : 'light'; darks.forEach((b) => b.setAttribute('aria-pressed', String(on))); document.querySelector('meta[name="theme-color"]').content = on ? '#101a2e' : '#F4F8FB'; };
+const paint = (on) => { document.documentElement.dataset.theme = on ? 'dark' : 'light'; darks.forEach((b) => b.setAttribute('aria-pressed', String(on))); document.querySelector('meta[name="theme-color"]').content = on ? '#091524' : '#f5f8fa'; };
 paint(document.documentElement.dataset.theme === 'dark');
 darks.forEach((b) => { b.onclick = () => { const on = document.documentElement.dataset.theme !== 'dark'; paint(on); try { localStorage.setItem('aarogya.site.theme', on ? 'dark' : 'light'); } catch { /* storage blocked */ } }; });
 
@@ -52,7 +54,7 @@ function listenButton(lang, t) {
 /* ---- words ---- */
 const words = {};
 const load = (lang) => (words[lang] ||= Promise.all([get(`i18n/${lang}.json`), get(`../data/i18n/${lang}.json`)]).catch((e) => { delete words[lang]; throw e; }));
-const [[siteEn, appEn], rules, content, facts] = await Promise.all([load('en'), get('../data/triage.json').then(compile), get('../data/content.json'), get('facts.json')]);
+const [[siteEn, appEn], rules, content, facts, demo] = await Promise.all([load('en'), get('../data/triage.json').then(compile), get('../data/content.json'), get('facts.json'), get('../data/demo.json').catch(() => null)]);
 
 let lang = 'en', turn = 0, ctx, openSigns;
 async function speakIn(next) {
@@ -76,15 +78,15 @@ async function speakIn(next) {
   $('help-listen').replaceChildren(...[listen([...help.querySelectorAll('h2, li .call, .soft')].map((e) => e.innerText.replace(/\s+/g, ' ')).join('.\n'))].filter(Boolean));
   ctx = { t, lang, rules, content, listen };
   openSigns = mountCheck($('danger'), ctx);
-  map(app);
-  $('quick').replaceChildren(...QUICK.map(([id, pic]) => {
-    const g = content.guides.find((x) => x.id === id);
-    return el('a', { class: 'post', href: `#aid/${id}` }, el('img', { src: `p-${pic}.webp`, alt: '', width: 720, height: 496, loading: 'lazy' }),
-      el('small', { class: g.urgent ? '' : 'home', text: t(g.urgent ? 'aid.title' : 'aid.other') }), el('b', { text: t(`g.${id}.title`) }));
-  }));
+  map(t);
+  $('quick').replaceChildren(...QUICK.map((id) => el('a', { class: 'post tile urgent', href: `#aid/${id}` }, icon(content.guides.find((x) => x.id === id).icon), el('span', { text: t(`g.${id}.title`) }), icon('chevron-right'))));
+  $('home-topics').replaceChildren(...content.topics.slice(0, 8).map((x) => tile(`#problems/${x.id}`, x.icon, t(`topic.${x.id}`))));
+  all('#langs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.l === lang)));
+  const sample = demo?.answers[lang] || demo?.answers.en;
+  $('demo').textContent = sample?.headline || ''; $('demo').lang = tag(demo?.answers[lang] ? lang : 'en');
+  words3d(t);
   $('names').replaceChildren(...facts.sources.map((s) => el('li', { text: s.name.split(',')[0] })));
   $('topic-list').replaceChildren(...content.topics.map((x) => tile(`#problems/${x.id}`, x.icon, t(`topic.${x.id}`), x.id)));
-  light('cough');
   $('sources').replaceChildren(...facts.sources.map((s) => el('li', {}, el('a', { href: s.url, rel: 'noopener', lang: 'en', text: s.name }), el('span', { text: t('src.n', s.topics.toLocaleString('en-IN')) }))));
   $('facts').replaceChildren(...facts.facts.map((f) => el('li', {}, el('b', { text: f.value }), el('span', { text: t(f.key) }), el('a', { href: f.url, rel: 'noopener', lang: 'en', text: f.source }))));
   route(false);
@@ -108,10 +110,15 @@ function drawTopic(id) {
   const { t } = ctx, x = content.topics.find((y) => y.id === id);
   $('topic').hidden = !x; $('topics').hidden = Boolean(x);
   if (!x) return;
-  $('topic').replaceChildren(el('div', { class: 'read' }, back('#problems'), el('h1', { tabindex: '-1', text: t(`topic.${id}`) }),
-    GUIDE[id] && content.guides.find((g) => g.id === GUIDE[id]).urgent && el('h2', { text: t(`g.${GUIDE[id]}.title`) }), GUIDE[id] && guideSteps(ctx, GUIDE[id], 'bare'),
-    el('div', { class: 'panel ask' }, el('p', { class: 'soft', text: t('topic.eg') }), el('q', { text: t(`topic.${id}.ask`) }), el('p', { text: t('topic.full') }), el('a', { class: 'btn main', href: '../#/ask', text: t('topic.ask') })),
-    el('a', { class: 'btn', href: '#check' }, icon('clipboard-list'), t('check.title'))));
+  // Only text that is already in the app: its guides, its danger signs and its example question.
+  const own = content.guides.find((g) => g.id === GUIDE[id]), near = (NEAR[id] || []).map((n) => content.guides.find((g) => g.id === n)), group = id === 'pregnancy' ? 'pregnant' : 'adult';
+  const watch = content.signs[group].map((s, i) => s.level === 'red' && t(`s.${group}.${i}`)).filter(Boolean);
+  $('topic').replaceChildren(back('#problems'), el('div', { class: 'topic-top' }, el('div', {}, el('h1', { tabindex: '-1', text: t(`topic.${id}`) }), el('div', { class: 'row' }, el('a', { class: 'btn main', href: '../#/assess/new' }, t('hero.start'), icon('arrow-right')), el('a', { class: 'btn', href: '../#/ask', text: t('topic.ask') }))),
+    PIC[id] && el('img', { src: `p-${PIC[id]}.webp`, alt: '', width: 560, height: 560 })),
+  el('div', { class: 'topic-grid' }, el('div', {}, own && el('section', {}, el('h2', { text: own.urgent ? t(`g.${own.id}.title`) : t('learn') }), guideSteps(ctx, own.id, 'bare')),
+    near.length > 0 && el('section', {}, el('h2', { text: t('related') }), el('div', { class: 'tiles list' }, near.map(guideTile))),
+    el('section', { class: 'panel ask' }, el('p', { class: 'soft', text: t('topic.eg') }), el('q', { text: t(`topic.${id}.ask`) }), el('p', { text: t('topic.full') }))),
+  el('section', { class: 'steps signs-panel' }, el('h2', { text: t('watch') }), el('p', { text: t('watch.sub') }), el('ul', { class: 'watch' }, watch.map((s) => el('li', {}, icon('siren'), el('span', { text: s })))), el('div', { class: 'calls' }, callLink(t, '112'), callLink(t, '108')), el('a', { class: 'btn', href: '#check' }, icon('shield-alert'), t('check.title')))));
 }
 function route(moved = true) {
   const [want, id] = location.hash.slice(1).split('/');
@@ -130,36 +137,46 @@ function route(moved = true) {
 }
 addEventListener('hashchange', () => route());
 
-$('pick-lang').onclick = () => { $('lang').focus(); try { $('lang').showPicker(); } catch { /* older browsers: the list is focused */ } };
+all('#langs button').forEach((b) => { b.onclick = () => { save({ lang: b.dataset.l }); speakIn(b.dataset.l); }; });
 
-/* ---- body map ---- */
-const stage = $('stage');
-new ResizeObserver(() => stage.style.setProperty('--tall', `${Math.round(stage.clientHeight * 1.24)}px`)).observe(stage);
-
-let touched = false;
-const light = (id) => document.querySelectorAll('[data-id]').forEach((e) => e.classList.toggle('on', e.dataset.id === id));
-const hold = (id) => { touched = true; light(id); };
-
-function map(app) {
-  stage.querySelectorAll('.pin').forEach((p) => p.remove());
-  for (const [id, side, x, y] of PINS) {
-    const pin = el('button', { class: `pin ${side}`, type: 'button', 'data-id': id, style: `--x:${x};--y:${y}`, onclick: () => { location.hash = `#problems/${id}`; }, onmouseenter: () => hold(id), onfocus: () => hold(id) },
-      el('span', { text: app[`topic.${id}`] }), el('i'));
-    stage.append(pin);
-  }
+/* ---- the flat body on the problems page ---- */
+function map(t) {
+  $('map').querySelectorAll('.pin').forEach((x) => x.remove());
+  $('map').append(...PINS.map(([id, x, y]) => el('a', { class: 'pin', href: `#problems/${id}`, style: `left:${x}%;top:${y}%` }, el('span', { text: t(`topic.${id}`) }))));
 }
+
+/* ---- the 3D body: a picture first. It loads by itself on a computer when the page is quiet, and on a phone after a tap. ---- */
+const stage = $('stage'), part = $('part'), PARTS = ['', 'head', 'eye|left', 'eye|right', 'ear|left', 'ear|right', 'nose', 'mouth', 'throat', 'neck', 'chest', 'upper_abdomen', 'lower_abdomen', 'back', 'shoulder|left', 'shoulder|right', 'arm|left', 'arm|right', 'elbow|left', 'elbow|right', 'hand|left', 'hand|right', 'hip|left', 'hip|right', 'thigh|left', 'thigh|right', 'knee|left', 'knee|right', 'leg|left', 'leg|right', 'foot|left', 'foot|right'];
+let body3d, waking;
+function words3d(t) {
+  const now = part.value;
+  part.replaceChildren(...PARTS.map((v) => { const [id, side] = v.split('|'); return el('option', { value: v, text: t(`r.${id || 'whole_body'}`) + (side ? ` (${t(side)})` : '') }); }));
+  part.value = now;
+}
+function choose(v, fly = true) {
+  part.value = v;
+  $('part-go').hidden = !v; $('part-go').href = v ? `../#/assess/part-${v.replace('|', '-')}` : '../#/assess/new';
+  const [id, side] = v.split('|');
+  if (fly) body3d?.aim(id || null, side || '');
+}
+function wake() {
+  return (waking ||= import('../js/anatomy.js').then((m) => m.getBody()).then((b) => {
+    body3d = b; b.canvas.setAttribute('aria-hidden', 'true');
+    b.mount(stage, { peek: true, onpick: (id, side) => choose([id, side].filter(Boolean).join('|')) });
+    stage.classList.add('live'); if (part.value) choose(part.value);
+  }).catch(() => { stage.classList.add('live'); stage.classList.add('flat'); }));
+}
+$('wake').onclick = wake;
+part.onchange = async () => { choose(part.value, Boolean(body3d)); if (part.value) wake(); };
+const quiet = window.requestIdleCallback || ((f) => setTimeout(f, 1200));
+if (matchMedia('(min-width: 1000px) and (pointer: fine)').matches && !navigator.connection?.saveData) addEventListener('load', () => quiet(wake), { once: true });
+if (document.readyState === 'complete' && matchMedia('(min-width: 1000px) and (pointer: fine)').matches && !navigator.connection?.saveData) quiet(wake);
 
 /* ---- start in the language used last, or the phone's own ---- */
 const asked = new URLSearchParams(location.search).get('lang');
 const phone = (navigator.languages || []).map((l) => l.slice(0, 2).toLowerCase()).map((l) => (l === 'or' ? 'od' : l)).find((l) => CODES.includes(l));
 $('lang').onchange = (e) => { save({ lang: e.target.value }); speakIn(e.target.value); };
 await speakIn([asked, state.lang, phone].find((l) => CODES.includes(l)) || 'en');
-
-// Until someone touches the map, the spot moves from place to place.
-if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-  let i = 3;
-  const timer = setInterval(() => { if (touched) clearInterval(timer); else if (!document.hidden) light(PINS[++i % PINS.length][0]); }, 4200);
-}
 
 // Reading aloud needs the app's server. GitHub Pages has none, so it is not asked there.
 if (!location.hostname.endsWith('github.io')) {

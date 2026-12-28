@@ -7,15 +7,21 @@ export class ApiError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
 
+// On this project's own server the pages and the answers share one address. The phone app
+// and the public website are served from elsewhere and need the server's address.
+const apart = isNative || Boolean(globalThis.location?.hostname?.endsWith('.github.io'));
+
 export function serverUrl() {
-  return (state.server || (isNative ? DEFAULT_SERVER : '')).replace(/\/+$/, '');
+  return (state.server || (apart ? DEFAULT_SERVER : '')).replace(/\/+$/, '');
 }
 
-async function call(path, options, ms) {
-  if (isNative && !serverUrl()) throw new ApiError('server');
+async function call(path, options, ms, stop) {
+  if (apart && !serverUrl()) throw new ApiError('server');
   let response;
+  const over = new AbortController(), late = setTimeout(() => over.abort(), ms); // the whole reply must arrive in this time
+  stop?.addEventListener('abort', () => { clearTimeout(late); over.abort(); });
   try {
-    response = await fetch(serverUrl() + path, { ...options, signal: AbortSignal.timeout(ms) });
+    response = await fetch(serverUrl() + path, { ...options, signal: over.signal });
   } catch {
     throw new ApiError(navigator.onLine ? 'server' : 'offline');
   }
@@ -27,8 +33,8 @@ async function call(path, options, ms) {
 const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 /** Calls onStage for progress and resolves with the final answer event. */
-export async function ask(body, onStage) {
-  const response = await call('/api/ask', json(body), 90000);
+export async function ask(body, onStage, stop) {
+  const response = await call('/api/ask', json(body), 90000, stop);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
   try {
@@ -62,8 +68,8 @@ export async function speak(text, lang) {
   return (await call('/api/speak', json({ text, lang }), 45000)).blob();
 }
 
-export async function health() {
-  const info = await (await call('/api/health', {}, 6000)).json();
+export async function health(ms = 6000) {
+  const info = await (await call('/api/health', {}, ms)).json();
   if (info.app !== 'aarogya') throw new ApiError('server');
   return info;
 }
