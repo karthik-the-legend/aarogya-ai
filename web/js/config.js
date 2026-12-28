@@ -1,3 +1,3 @@
-// Address of the Aarogya server for the Android app. The website leaves it empty
-// and uses the address it was opened from. People can change it in Settings.
+// Address of the answering server, for the Android app and the public website. When the
+// server shows these pages itself, its own address is used. People can change it in Settings.
 export const DEFAULT_SERVER = '';

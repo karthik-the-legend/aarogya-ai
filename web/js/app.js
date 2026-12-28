@@ -161,7 +161,9 @@ function strip() {
     isNative && navigator.onLine && h('a', { href: '#/settings' }, t('nav.settings'))));
 }
 const refreshStrip = () => document.getElementById('strip')?.replaceWith(strip());
-const checkServer = () => health().then(() => { reachable = true; }, () => { reachable = false; }).then(refreshStrip);
+// The free host sleeps when nobody uses it and needs about a minute to wake, so after a first miss wait once more.
+const checkServer = () => health().catch((e) => { reachable = false; refreshStrip(); if (!navigator.onLine || (isNative && !serverUrl())) throw e; return health(90000); })
+  .then(() => { reachable = true; }, () => { reachable = false; }).then(refreshStrip);
 
 const title = (text) => h('h1', {}, text);
 

@@ -39,7 +39,10 @@ log = logging.getLogger("aarogya")
 
 VERSION = "4.1.1"
 MAX_AUDIO = 6 * 1024 * 1024
-PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "40"))
+PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "40"))  # for one visitor
+PER_DAY = int(os.getenv("DAILY_LIMIT_PER_VISITOR", "0"))  # 0 means no limit
+TOTAL_PER_DAY = int(os.getenv("DAILY_LIMIT_TOTAL", "0"))
+BEHIND_PROXY = os.getenv("BEHIND_PROXY", "") == "1"  # set on the public host only
 
 
 @asynccontextmanager
@@ -53,35 +56,67 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="Aarogya", version=VERSION, lifespan=lifespan)
-# The Android app is served from its own local origin and calls this server.
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["https://localhost", "http://localhost", "capacitor://localhost"],
-    allow_methods=["GET", "POST"],
-    allow_headers=["Content-Type"],
-)
+# The Android app and the website are served from their own addresses and call this server.
+ORIGINS = ["https://localhost", "http://localhost", "capacitor://localhost", "https://karthik-the-legend.github.io"]
 
 _hits: dict[str, deque] = defaultdict(deque)
+_today = {"day": "", "total": 0, "people": defaultdict(int)}
+
+
+def visitor(request: Request) -> str:
+    """The caller's address. Behind a host's proxy, the address the proxy adds; anyone can write the others."""
+    if BEHIND_PROXY:
+        found = request.headers.get("cf-connecting-ip") or request.headers.get("x-forwarded-for", "").split(",")[-1]
+        if found.strip():
+            return found.strip()[:64]
+    return request.client.host if request.client else "?"
+
+
+def refuse(request: Request) -> Response | None:
+    """Keeps one visitor, or one busy day, from using up the AI services for everybody. Addresses stay in memory only."""
+    def no(status, why):
+        return Response(json.dumps({"detail": why}), status, media_type="application/json")
+
+    size = request.headers.get("content-length", "")
+    if not size.isdigit():
+        return no(411, "length required")
+    if int(size) > MAX_AUDIO + 64 * 1024:
+        return no(413, "too large")
+    now, who, day = time.monotonic(), visitor(request), time.strftime("%Y-%m-%d", time.gmtime())
+    if _today["day"] != day:
+        _today.update(day=day, total=0, people=defaultdict(int))
+    recent = _hits[who]
+    while recent and now - recent[0] > 60:
+        recent.popleft()
+    if len(recent) >= PER_MINUTE:
+        return no(429, "busy")
+    if (PER_DAY and _today["people"][who] >= PER_DAY) or (TOTAL_PER_DAY and _today["total"] >= TOTAL_PER_DAY):
+        return no(503, "daily limit")
+    recent.append(now)
+    _today["total"] += 1
+    _today["people"][who] += 1
+    if len(_hits) > 5000:
+        for key in [k for k, v in _hits.items() if not v or now - v[-1] > 60]:
+            del _hits[key]
+    return None
 
 
 @app.middleware("http")
 async def limit_and_label(request: Request, call_next):
     if request.method == "POST" and request.url.path.startswith("/api/"):
-        now, who = time.monotonic(), request.client.host if request.client else "?"
-        recent = _hits[who]
-        while recent and now - recent[0] > 60:
-            recent.popleft()
-        if len(recent) >= PER_MINUTE:
-            return Response('{"detail":"busy"}', 429, media_type="application/json")
-        recent.append(now)
-        if len(_hits) > 5000:
-            _hits.clear()
+        refused = refuse(request)
+        if refused:
+            return refused
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "no-referrer"
     if not request.url.path.startswith("/fonts/"):
         response.headers["Cache-Control"] = "no-cache"
     return response
+
+
+# Added last so that it wraps the limits too: the app can then read "busy" instead of a network error.
+app.add_middleware(CORSMiddleware, allow_origins=ORIGINS, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 
 Lang = Literal["hi", "kn", "ta", "te", "ml", "mr", "bn", "gu", "pa", "od", "en"]

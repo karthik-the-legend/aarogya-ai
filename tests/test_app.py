@@ -101,3 +101,31 @@ def test_offline_guides_and_speech_pieces():
         pytest.skip("node is not installed")
     r = subprocess.run(["node", str(Path(__file__).with_name("voice_and_offline.mjs"))], capture_output=True, text=True, encoding="utf-8")
     assert r.returncode == 0, r.stderr
+
+
+def test_public_limits(client, monkeypatch):
+    main._hits.clear()
+    monkeypatch.setattr(main, "_today", {"day": "", "total": 0, "people": main.defaultdict(int)})
+    monkeypatch.setattr(main, "BEHIND_PROXY", True)
+    monkeypatch.setattr(main, "PER_DAY", 2)
+    monkeypatch.setattr(main, "TOTAL_PER_DAY", 3)
+    site = "https://karthik-the-legend.github.io"
+
+    def go(who, **more):
+        return client.post("/api/ask", json={"query": "chest pain and sweating", "lang": "en"},
+                           headers={"cf-connecting-ip": who, "origin": site, **more})
+
+    assert [go("1.1.1.1").status_code for _ in range(3)] == [200, 200, 503]  # one visitor's day
+    assert go("1.1.1.1", **{"x-forwarded-for": "9.9.9.9"}).status_code == 503  # a made-up address does not help
+    assert [go("2.2.2.2").status_code for _ in range(2)] == [200, 503]  # everybody's day
+    refused = go("3.3.3.3")
+    assert refused.status_code == 503 and refused.headers["access-control-allow-origin"] == site
+    assert client.post("/api/listen", content=b"x", headers={"content-length": "99999999"}).status_code == 413
+    main._hits.clear()
+
+
+def test_only_our_pages_may_call_from_a_browser(client):
+    ask = {"Access-Control-Request-Method": "POST", "Access-Control-Request-Headers": "content-type"}
+    for origin, ok in (("https://karthik-the-legend.github.io", True), ("https://localhost", True), ("https://example.com", False)):
+        r = client.options("/api/ask", headers={"Origin": origin, **ask})
+        assert (r.headers.get("access-control-allow-origin") == origin) is ok

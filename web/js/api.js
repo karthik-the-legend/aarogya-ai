@@ -7,12 +7,16 @@ export class ApiError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
 
+// On this project's own server the pages and the answers share one address. The phone app
+// and the public website are served from elsewhere and need the server's address.
+const apart = isNative || Boolean(globalThis.location?.hostname?.endsWith('.github.io'));
+
 export function serverUrl() {
-  return (state.server || (isNative ? DEFAULT_SERVER : '')).replace(/\/+$/, '');
+  return (state.server || (apart ? DEFAULT_SERVER : '')).replace(/\/+$/, '');
 }
 
 async function call(path, options, ms) {
-  if (isNative && !serverUrl()) throw new ApiError('server');
+  if (apart && !serverUrl()) throw new ApiError('server');
   let response;
   try {
     response = await fetch(serverUrl() + path, { ...options, signal: AbortSignal.timeout(ms) });
@@ -62,8 +66,8 @@ export async function speak(text, lang) {
   return (await call('/api/speak', json({ text, lang }), 45000)).blob();
 }
 
-export async function health() {
-  const info = await (await call('/api/health', {}, 6000)).json();
+export async function health(ms = 6000) {
+  const info = await (await call('/api/health', {}, ms)).json();
   if (info.app !== 'aarogya') throw new ApiError('server');
   return info;
 }

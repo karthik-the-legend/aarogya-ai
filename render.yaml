@@ -1,0 +1,26 @@
+# The public answering server, on Render's free plan. The keys are typed in on Render, never kept here.
+services:
+  - type: web
+    name: aarogya-health
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: pip install -r requirements-server.txt
+    startCommand: python backend/main.py
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: BEHIND_PROXY
+        value: "1"
+      - key: DAILY_LIMIT_PER_VISITOR
+        value: "150"
+      - key: DAILY_LIMIT_TOTAL
+        value: "1500"
+      - key: SARVAM_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
