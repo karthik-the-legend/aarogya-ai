@@ -2,7 +2,7 @@
 // first-aid steps and their wording all come from the app's own files.
 import { classify } from '../js/triage.js';
 
-const WHO = { newborn: 'baby', child: 'user-round', pregnant: 'heart-handshake', adult: 'user-round' };
+const WHO = { newborn: 'baby', child: 'person-standing', pregnant: 'heart-handshake', adult: 'user-round' };
 // Sentences the rules already know, taken from tests/triage_cases.json and the app's topics.
 const DANGER = {
   en: 'my father fainted and is not waking up', hi: 'छाती में बहुत दर्द हो रहा है', bn: 'সাপে কামড়েছে', mr: 'साप चावला', te: 'పాము కాటు వేసింది',

@@ -1,11 +1,12 @@
 import { ApiError, ask, health, isNative, serverUrl } from './api.js';
-import { pageAssess, pageExample, pageResult } from './assess.js';
-import { bodyView, partList } from './bodyview.js';
+import { begin, noticed, pageAssess, pageExample, pageResult } from './assess.js';
+import { bodyView, partList, searchBox } from './bodyview.js';
 import { h, icon, toast } from './dom.js';
+import { isPlace } from './regions.js';
 import { pageDoctor, pageHospital, pageRecords, pageRx, wipeFiles } from './records.js';
 import { person, remember, save, state } from './store.js';
 import { classify, offlineGuide } from './triage.js';
-import { PATIENT, backTo, band, callButton, content, dictate, english, go, guide, guideBody, guideText, languages, lines, list, listenButton, load, newId, openCalls, openNote, rules, section, sendText, sheet, t, telHref, useLanguage } from './ui.js';
+import { PATIENT, backTo, band, callButton, content, dictate, english, go, guide, guideBody, guideText, LANGS, day, languages, lines, list, listenButton, load, newId, openCalls, openNote, rules, section, sendText, sheet, t, telHref, useLanguage } from './ui.js';
 import { silence } from './voice.js';
 
 const app = document.getElementById('app');
@@ -42,6 +43,8 @@ async function submit(q, { spoken = false, safe = false } = {}) {
     .map((x) => ({ question: (x.answer.question_en || x.q).slice(0, 600), answer: x.answer.headline.slice(0, 1200) }));
   const about = person(who);
   const turn = { id: newId(), q, lang: state.lang, who, about, at: Date.now(), stage: 'understanding' };
+  const stop = new AbortController();
+  turn.cancel = () => { turn.dead = true; stop.abort(); thread = thread.filter((x) => x !== turn); render(); };
   thread.push(turn);
   if (location.hash === '#/ask') render(); else go('ask');
 
@@ -55,7 +58,7 @@ async function submit(q, { spoken = false, safe = false } = {}) {
       turn.answer = await ask({
         query: q, lang: state.lang, history, not_emergency: safe,
         profile: { who, age: String(age || ''), pregnant: pregnant && (who === 'me' || who === 'mother'), conditions },
-      }, (event) => { turn.stage = event.stage; turn.level = event.level; update(turn); });
+      }, (event) => { turn.stage = event.stage; turn.level = event.level; update(turn); }, stop.signal);
     } catch (e) {
       // No answer from the server, but the phone knows a guide for this problem.
       const known = offlineGuide(rules, q);
@@ -63,6 +66,7 @@ async function submit(q, { spoken = false, safe = false } = {}) {
       else turn.error = e instanceof ApiError ? e.code : 'server';
     }
   }
+  if (turn.dead) return;
   if (turn.answer) remember({ id: turn.id, q, lang: turn.lang, who, about, at: turn.at, answer: turn.answer });
   reachable = !['server', 'offline'].includes(turn.error);
   update(turn, state.voice || spoken);
@@ -107,8 +111,8 @@ function drawAnswer(turn) {
     a.if_now && h('a', { class: 'btn call', href: telHref('108') }, icon('phone'), t('red.ifnow')),
     h('p', { class: a.headline.length > 110 ? 'headline long' : 'headline' }, a.headline),
     h('div', { class: 'row' }, speakIt, h('button', { class: 'btn', type: 'button', onclick: share }, icon('share-2'), t('ans.share')), noteButton(turn)),
-    section(t('ans.do'), 'yes', 'check', a.do), section(t('ans.avoid'), 'stop', 'ban', a.avoid),
-    section(t('ans.doctor'), '', 'stethoscope', a.doctor),
+    a.doctor.length > 0 && h('div', { class: 'alert' }, section(t('ans.doctor'), '', 'stethoscope', a.doctor)),
+    section(t('ans.do'), 'yes', 'check', a.do), section(t('ans.avoid'), 'stop', 'x', a.avoid),
     a.guide && h('a', { class: 'btn', href: `#/aid/${a.guide}` }, icon('shield-plus'), t('ans.guide')),
     h('details', {}, h('summary', {}, icon('book-open'), t('ans.sources')),
       h('ul', {}, a.sources.map((s) => h('li', {}, s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.title) : s.title, `, ${s.org}`, h('q', { lang: 'en' }, `${s.quote}…`))))),
@@ -128,7 +132,8 @@ function drawTurn(turn) {
   } else {
     reply = h('div', { class: 'card', role: 'status' }, turn.level && turn.level !== 'info' && band(turn.level, t(`level.${turn.level}`)),
       h('div', { class: 'wait' }, h('i', { class: 'spin' }), t(`stage.${turn.stage}`)),
-      h('div', { class: 'progress', 'aria-hidden': 'true' }, STAGES.map((s, i) => h('i', { class: i <= STAGES.indexOf(turn.stage) ? 'on' : '' }))));
+      h('div', { class: 'progress', 'aria-hidden': 'true' }, STAGES.map((s, i) => h('i', { class: i <= STAGES.indexOf(turn.stage) ? 'on' : '' }))),
+      h('button', { class: 'quiet', type: 'button', onclick: turn.cancel }, t('mic.cancel')));
   }
   const next = turn === thread.at(-1) && turn.answer?.ask?.length
     ? h('div', { class: 'asks' }, h('h2', { class: 'note' }, t('ans.ask')), turn.answer.ask.map(askRow)) : null;
@@ -151,6 +156,7 @@ const startListening = () => dictate((text) => submit(text, { spoken: true }));
 /* Pages */
 
 const topicTile = (x) => h('button', { class: 'topic', type: 'button', onclick: () => submit(t(`topic.${x.id}.ask`)) }, icon(x.icon), h('span', {}, t(`topic.${x.id}`)));
+const nameOf = (lang) => LANGS.find(([c]) => c === lang)?.[1] || 'English';
 
 const forWhom = () => h('fieldset', { class: 'people' }, h('legend', { class: 'sr' }, t('for.title')), PEOPLE.map((p) => h('label', {},
   h('input', { type: 'radio', name: 'who', checked: who === p, onchange: () => { who = p; } }), h('span', {}, t(`for.${p}`)))));
@@ -167,45 +173,64 @@ const checkServer = () => health().catch((e) => { reachable = false; refreshStri
 
 const title = (text) => h('h1', {}, text);
 
+/** One line in a list: a picture, words, and where it leads. */
+const row = (href, name, text, sub, cls = '') => h('a', { class: `option ${cls}`, href }, icon(name), h('span', {}, text, sub && h('small', {}, sub)), icon('chevron-right'));
+const reopen = (p) => { thread = [{ ...p }]; who = p.who || 'me'; go('ask'); };
+
 function pageHome() {
-  const me = person('me'), tile = (cls, href, name, key, sub) => h('a', { class: `b ${cls}`, href }, icon(name), h('b', {}, t(key)), sub && h('small', {}, t(sub)));
+  const me = person('me'), hour = new Date().getHours();
+  const hello = t(hour < 12 ? 'home.morning' : hour < 17 ? 'home.afternoon' : 'home.evening');
+  const quick = (href, name, key) => h('a', { class: 'quick', href }, icon(name), h('b', {}, t(key)));
+  const recent = [...state.checks.map((c) => ({ at: c.at, text: c.concern, level: c.level, href: `#/result/${c.id}`, pic: 'clipboard-list' })), ...state.past.map((p) => ({ at: p.at, text: p.q, level: p.answer.level, open: () => reopen(p), pic: 'message-circle-heart' }))].sort((a, b) => b.at - a.at).slice(0, 3);
   return h('div', { class: 'home' }, strip(),
-    h('div', { class: 'hello' }, h('a', { class: 'face', href: '#/me', 'aria-label': t('nav.me') }, me.name ? [...me.name][0].toUpperCase() : icon('user-round')), h('h1', {}, me.name ? t('home.hello.n', { n: me.name }) : t('home.hello')),
-      h('button', { class: 'pill', type: 'button', 'aria-label': t('set.language'), onclick: pickLanguage }, icon('languages'), h('span', {}, t('set.language')))),
-    h('section', { class: 'hero' }, bodyView({ still: true, tag: false }), h('div', {}, h('h2', {}, t('home.start')), h('p', {}, t('home.start.sub')),
-      h('a', { class: 'btn neel', href: '#/assess/new' }, icon('clipboard-plus'), t('ob.start')), state.draft && h('a', { class: 'btn', href: '#/assess' }, icon('rotate-ccw'), t('home.continue')),
-      h('a', { class: 'textlink', href: '#/body' }, t('b.title'), icon('chevron-right')), h('a', { class: 'textlink', href: '#/example' }, t('home.example'), icon('chevron-right')))),
-    h('button', { class: 'b sosline', type: 'button', onclick: openCalls }, icon('siren'), h('b', {}, t('home.emergency')), h('small', {}, '112 · 108')),
-    h('div', { class: 'grid' }, tile('', '#/ask', 'mic', 'home.ask'), tile('', '#/records', 'clipboard-list', 'home.records'), tile('', '#/rx', 'pill', 'home.rx'), tile('', '#/doctor', 'stethoscope', 'home.doctor'),
-      tile('', '#/hospital', 'hospital', 'home.hospital'), tile('', '#/aid', 'shield-plus', 'nav.aid'), tile('wide', '#/check', 'triangle-alert', 'check.title')));
+    h('div', { class: 'hello' }, h('h1', {}, me.name ? `${hello}, ${me.name}` : hello), h('p', {}, t('home.feel'))),
+    h('section', { class: 'hero' },
+      h('div', { class: 'hero-words' }, h('h2', {}, t('home.start')), h('p', {}, t('home.body')),
+        h('a', { class: 'btn neel', href: '#/assess/new' }, t('ob.start'), icon('arrow-right')), h('a', { class: 'btn', href: '#/body' }, t('b.title')),
+        state.draft && h('a', { class: 'textlink', href: '#/assess' }, icon('rotate-ccw'), t('home.continue'))),
+      bodyView({ peek: true, tag: false, onpick: (id, s) => go(`body/${[id, s].filter(Boolean).join('-')}`) })),
+    h('div', { class: 'askbar' }, h('a', { href: '#/ask' }, h('b', {}, t('home.ask')), h('small', {}, t('home.sub'))), h('button', { class: 'orb small', type: 'button', 'aria-label': t('home.speak'), onclick: startListening }, icon('mic'))),
+    h('section', { class: 'quicks' }, h('h2', { class: 'sub' }, t('home.quick')), h('div', { class: 'grid' }, quick('#/check', 'shield-alert', 'check.title'), quick('#/aid', 'bandage', 'nav.aid'),
+      quick('#/hospital', 'hospital', 'home.hospital'), quick('#/doctor', 'stethoscope', 'home.doctor'), quick('#/rx', 'pill', 'home.rx'), quick('#/records', 'clipboard-list', 'home.records'))),
+    h('section', { class: 'recent' }, recent.length > 0 && [h('h2', { class: 'sub' }, t('home.recent')), recent.map((r) => h(r.href ? 'a' : 'button', { class: 'record', href: r.href, type: r.href ? null : 'button', onclick: r.open }, icon(r.pic), h('span', {}, h('b', {}, r.text), h('small', {}, `${day(r.at)} · ${t(`level.${r.level}`)}`)), icon('chevron-right')))],
+      h('a', { class: 'textlink', href: '#/example' }, icon('file-text'), t('home.example'))));
 }
 const pickLanguage = () => { const dialog = sheet(t('set.language'), languages(async (code) => { save({ lang: code }); await useLanguage(code); dialog.close(); render(); })); };
 
 /** The body by itself: turn it, look inside, and start a health check from any part. */
-function pageBody() {
-  let part = '', side = '';
-  const start = h('a', { class: 'btn neel wide', href: '#/assess/new' }, icon('clipboard-plus'), t('b.check')), holder = h('div', {});
-  const set = (id, s) => { part = id; side = s || ''; start.href = part ? `#/assess/part-${part}${side ? `-${side}` : ''}` : '#/assess/new'; holder.replaceChildren(partList(part, side, (a, b) => { set(a, b); view.show(a, b); })); };
-  const view = bodyView({ onpick: set });
-  set('', '');
-  return h('div', { class: 'page bodypage' }, backTo('home'), title(t('b.title')), view, holder, start, h('p', { class: 'note' }, t('set.credit')));
+function pageBody(arg = '') {
+  let [part, side = ''] = arg.split('-'), marks = [];
+  if (!isPlace(part)) { part = ''; side = ''; }
+  const holder = h('div', { class: 'sheetlike' });
+  const start = () => begin(part, side, marks);
+  const draw = () => holder.replaceChildren(...[partList(part, side, (a, b) => { set(a, b); view.show(a, b); }),
+    part && h('p', { class: 'ask' }, t('b.feel')), part && h('div', { class: 'picks chips', role: 'group', 'aria-label': t('b.feel') }, noticed(part).slice(0, 8).map((k) => h('button', { class: 'pick', type: 'button', 'aria-pressed': 'false', onclick: (e) => { marks = marks.includes(k) ? marks.filter((x) => x !== k) : [...marks, k]; e.currentTarget.setAttribute('aria-pressed', String(marks.includes(k))); } }, h('span', {}, t(k))))),
+    h('button', { class: 'btn neel wide', type: 'button', onclick: start }, t(part ? 'b.check' : 'home.start'), icon('arrow-right'))].filter(Boolean));
+  const set = (id, s) => { part = id; side = s || ''; marks = []; draw(); };
+  const view = bodyView({ part, side, onpick: set });
+  draw();
+  const help = h('button', { class: 'round pale', type: 'button', 'aria-label': t('b.hint'), onclick: () => sheet(t('b.title'), h('p', {}, t('b.help')), h('p', { class: 'hint' }, icon('info'), h('span', {}, t('b.model'))), h('p', { class: 'note' }, t('set.credit'))) }, icon('circle-question-mark'));
+  return h('div', { class: 'page bodypage' }, h('div', { class: 'headrow' }, h('a', { class: 'round pale', href: '#/home', 'aria-label': t('back') }, icon('chevron-left')), title(t('b.title')), help), view, holder, h('p', { class: 'note' }, t('b.model')));
 }
 
 function pageAsk() {
   if (thread.length) {
     return h('div', { class: 'page' }, h('div', { class: 'thread' }, thread.map(drawTurn)), h('div', { class: 'dock' }, composer(true)));
   }
-  return h('div', { class: 'page asking' }, strip(), title(t('home.title')), h('p', { class: 'lead' }, t('home.sub')), forWhom(),
-    h('button', { class: 'mic-card', type: 'button', onclick: startListening }, h('span', { class: 'mic' }, icon('mic')), h('b', {}, t('home.speak'))),
-    composer(false), h('h2', { class: 'sub' }, t('topics.title')), h('div', { class: 'topics' }, content.topics.map(topicTile)));
+  return h('div', { class: 'page asking' }, strip(), title(t('home.title')), h('p', { class: 'lead' }, t('home.sub')),
+    h('p', { class: 'ask' }, t('for.title')), forWhom(),
+    h('div', { class: 'mic-card' }, h('button', { class: 'pill', type: 'button', onclick: pickLanguage, 'aria-label': `${t('set.language')}: ${nameOf(state.lang)}` }, icon('languages'), nameOf(state.lang), icon('chevron-down')),
+      h('button', { class: 'orb', type: 'button', 'aria-label': t('home.speak'), onclick: startListening }, icon('mic')), h('b', { 'aria-hidden': 'true' }, t('home.speak'))),
+    composer(false), h('h2', { class: 'sub' }, t('topics.title')), h('div', { class: 'topics' }, content.topics.map(topicTile)),
+    state.past.length > 0 && h('a', { class: 'textlink', href: '#/past' }, icon('history'), t('hist.title')));
 }
 
 function pageCheck(group) {
   if (!group || !content.signs[group]) {
-    const icons = { newborn: 'baby', child: 'user-round', pregnant: 'heart-handshake', adult: 'user-round' };
+    const icons = { newborn: 'baby', child: 'person-standing', pregnant: 'heart-handshake', adult: 'user-round' };
     return h('div', { class: 'page' }, h('h1', {}, t('check.title')), h('p', { class: 'lead' }, t('check.sub')),
       h('h2', { class: 'sub' }, t('check.who')),
-      h('div', { class: 'tiles' }, Object.keys(content.signs).map((w) => h('a', { class: 'tile', href: `#/check/${w}` }, icon(icons[w]), t(`check.${w}`)))));
+      h('div', { class: 'tiles who4' }, Object.keys(content.signs).map((w) => h('a', { class: 'tile', href: `#/check/${w}` }, icon(icons[w]), h('span', {}, t(`check.${w}`))))));
   }
   const signs = content.signs[group];
   const page = h('div', { class: 'page' });
@@ -237,25 +262,35 @@ function pageCheck(group) {
 
 function pageAid(id) {
   if (guide(id)) {
-    return h('div', { class: 'page' }, h('a', { class: 'back', href: '#/aid' }, icon('chevron-left'), t('back')), h('h1', {}, t(`g.${id}.title`)),
-      h('div', { class: 'body', style: 'padding-inline:0' }, guide(id).urgent && callButton(id === 'crisis' ? '14416' : '108'),
-        h('div', { class: 'row' }, listenButton(guideText(id))), guideBody(id, 'h2')));
+    const urgent = guide(id).urgent;
+    return h('div', { class: 'page guide' }, h('a', { class: 'back', href: '#/aid' }, icon('chevron-left'), t('nav.aid')),
+      h('div', { class: 'topic-head' }, icon(guide(id).icon), h('h1', {}, t(`g.${id}.title`))),
+      urgent && callButton(id === 'crisis' ? '14416' : '108'),
+      h('div', { class: 'row' }, listenButton(guideText(id)), h('span', { class: 'badge' }, icon('wifi-off'), t('aid.sub'))), guideBody(id, 'h2'));
   }
   const tiles = (urgent) => h('div', { class: 'tiles' }, content.guides.filter((g) => g.urgent === urgent)
-    .map((g) => h('a', { class: 'tile', href: `#/aid/${g.id}` }, icon(g.icon), t(`g.${g.id}.title`))));
-  return h('div', { class: 'page' }, h('h1', {}, t('aid.title')), h('p', { class: 'lead' }, t('aid.sub')),
-    h('a', { class: 'option', href: '#/check' }, icon('triangle-alert'), h('span', {}, t('check.title'), h('small', {}, t('check.sub'))), icon('chevron-right')), tiles(true),
-    h('h2', { class: 'sub' }, t('aid.other')), tiles(false));
+    .map((g) => h('a', { class: `tile${urgent ? ' urgent' : ''}`, href: `#/aid/${g.id}` }, icon(g.icon), h('span', {}, t(`g.${g.id}.title`)))));
+  const none = h('p', { class: 'note', hidden: true, role: 'status' }, t('search.none'));
+  const page = h('div', { class: 'page' }, h('h1', {}, t('aid.title')), h('p', { class: 'lead' }, h('span', { class: 'badge' }, icon('wifi-off'), t('aid.sub'))),
+    searchBox((q) => { let n = 0; page.querySelectorAll('.tile').forEach((x) => { x.hidden = !x.textContent.toLowerCase().includes(q); n += !x.hidden; }); page.querySelectorAll('.tiles').forEach((x) => { const off = ![...x.children].some((y) => !y.hidden); x.hidden = off; x.previousElementSibling.matches('.sub') && (x.previousElementSibling.hidden = off); }); none.hidden = n > 0; }),
+    row('#/check', 'shield-alert', t('check.title'), t('check.sub'), 'lead-row'), none, h('h2', { class: 'sub' }, t('level.red')), tiles(true), h('h2', { class: 'sub' }, t('aid.other')), tiles(false));
+  return page;
 }
 
+/** Earlier questions, by day, with a search and a way to delete one. */
 function pagePast() {
-  const open = (p) => { thread = [{ ...p }]; who = p.who || 'me'; go('ask'); };
-  return h('div', { class: 'page' }, backTo('records'), h('h1', {}, t('hist.title')), state.past.length
-    ? h('div', { style: 'margin-top:1rem' }, state.past.map((p) => h('button', { class: 'past', type: 'button', onclick: () => open(p) },
-      h('i', { class: `dot ${p.answer.level}` }), h('span', {}, p.q), icon('chevron-right'))))
-    : h('p', { class: 'lead' }, t('hist.empty')));
+  const none = h('p', { class: 'note', hidden: true, role: 'status' }, t('search.none')), box = h('div', { class: 'days' });
+  const fill = (q = '') => {
+    const found = state.past.filter((p) => p.q.toLowerCase().includes(q)), days = Map.groupBy ? Map.groupBy(found, (p) => day(p.at)) : found.reduce((m, p) => m.set(day(p.at), [...(m.get(day(p.at)) || []), p]), new Map());
+    none.hidden = found.length > 0;
+    box.replaceChildren(...[...days].map(([when, items]) => h('section', {}, h('h2', { class: 'when' }, when === day(Date.now()) ? t('hist.today') : when), items.map((p) => h('div', { class: 'record' }, h('i', { class: `dot ${p.answer.level}` }),
+      h('button', { type: 'button', class: 'record-main', onclick: () => reopen(p) }, h('b', {}, p.q), h('small', {}, `${t(`for.${p.who || 'me'}`)} · ${t(`level.${p.answer.level}`)}`)),
+      h('button', { class: 'round pale', type: 'button', 'aria-label': `${t('rx.delete')}: ${p.q}`, onclick: () => { const d = sheet(t('hist.delete'), h('p', { class: 'said' }, p.q), h('button', { class: 'btn call', type: 'button', onclick: () => { save({ past: state.past.filter((x) => x !== p) }); d.close(); render(); } }, t('yes')), h('button', { class: 'btn wide', type: 'button', onclick: () => d.close() }, t('no'))); } }, icon('trash-2')))))));
+  };
+  fill();
+  return h('div', { class: 'page' }, backTo('records'), h('h1', {}, t('hist.title')), state.past.length ? [searchBox(fill), none, box]
+    : h('div', { class: 'empty' }, icon('history'), h('p', {}, t('hist.empty')), h('a', { class: 'btn neel', href: '#/ask' }, icon('mic'), t('home.ask'))));
 }
-
 
 let editing = 'me';
 function aboutPeople(toggle, profile, conditions, names) {
@@ -272,7 +307,7 @@ function aboutPeople(toggle, profile, conditions, names) {
     })));
 }
 
-function pageSettings() {
+function pageSettings(arg) {
   const toggle = (label, checked, onchange) => h('label', { class: 'field' }, label, h('input', { type: 'checkbox', checked, onchange }));
   const profile = (change) => save({ people: { ...state.people, [editing]: { ...person(editing), ...change } } });
   const conditions = ['diabetes', 'bp', 'heart', 'asthma', 'kidney'];
@@ -290,46 +325,66 @@ function pageSettings() {
   const wipe = () => {
     const dialog = sheet(t('set.wipe.ask'), h('button', { class: 'btn call', type: 'button', onclick: async () => { save({ past: [], checks: [], draft: null, people: {}, city: '' }); thread = []; await wipeFiles().catch(() => {}); dialog.close(); toast(t('set.wiped')); render(); } }, t('yes')), h('button', { class: 'btn wide', type: 'button', onclick: () => dialog.close() }, t('no')));
   };
-  if (isNative) test();
-  return h('div', { class: 'page' }, h('h1', { style: 'margin-bottom:1rem' }, t('nav.me')),
-    h('div', { class: 'grid' }, [['records', 'clipboard-list', 'home.records'], ['rx', 'pill', 'home.rx']].map(([to, i, k]) => h('a', { class: 'b', href: `#/${to}` }, icon(i), h('b', {}, t(k))))),
-    isNative && h('section', { class: 'group' }, h('h2', {}, t('set.server')), h('p', { class: 'note' }, t('set.server.sub')), address,
-      h('div', { class: 'row' }, h('button', { class: 'btn neel', type: 'button', onclick: () => {
-        const url = address.value.trim(); save({ server: url && !/^https?:\/\//.test(url) ? `http://${url}` : url }); address.value = serverUrl(); test();
-      } }, t('set.save'))), status),
-    h('section', { class: 'group' }, h('h2', {}, t('set.language')), languages(async (code) => { save({ lang: code }); await useLanguage(code); render(); })),
-    h('section', { class: 'group' }, toggle(t('set.voice'), state.voice, (e) => save({ voice: e.target.checked })),
-      toggle(t('set.slow'), state.slow, (e) => save({ slow: e.target.checked })),
-      h('div', { class: 'field' }, t('set.text')), h('div', { class: 'row', role: 'radiogroup', 'aria-label': t('set.text') },
-        [['1', 'small'], ['1.2', 'big'], ['1.4', 'bigger']].map(([v, k]) => h('label', { class: 'btn choice' },
-          h('input', { type: 'radio', name: 'size', checked: state.size === v, onchange: () => { save({ size: v }); resize(); } }), t(`set.${k}`))))),
-    aboutPeople(toggle, profile, conditions, names),
-    h('section', { class: 'group' }, h('button', { class: 'btn', type: 'button', onclick: () => go('past') }, icon('history'), t('hist.title')),
-      h('button', { class: 'btn', type: 'button', onclick: clear }, icon('trash-2'), t('set.clear')),
-      h('button', { class: 'btn', type: 'button', onclick: wipe }, icon('trash-2'), t('set.wipe')),
-      installer && h('button', { class: 'btn neel', type: 'button', onclick: () => installer.prompt() }, icon('plus'), t('set.install'))),
-    h('section', { class: 'group' }, h('h2', {}, t('set.about')), h('p', {}, t('set.about.text')), h('p', { class: 'note' }, t('set.privacy')), h('p', { class: 'note' }, t('set.credit'))));
+  const group = (...x) => h('section', { class: 'group' }, x);
+  const choose = (name, options, now, onpick) => h('div', { class: 'seg', role: 'radiogroup', 'aria-label': name }, options.map(([v, text, pic]) => h('label', { class: 'choice' },
+    h('input', { type: 'radio', name, checked: now === v, onchange: () => onpick(v) }), pic && icon(pic), h('span', {}, text))));
+  // Each part has its own page, so no page is long. `titles` is also the list on the first page.
+  const parts = {
+    family: ['users', 'set.family', () => [aboutPeople(toggle, profile, conditions, names)]],
+    language: ['languages', 'set.language', () => [languages(async (code) => { save({ lang: code }); await useLanguage(code); render(); })]],
+    sound: ['volume-2', 'set.sound', () => [group(toggle(t('set.voice'), state.voice, (e) => save({ voice: e.target.checked })), toggle(t('set.slow'), state.slow, (e) => save({ slow: e.target.checked })), h('div', {}, listenButton(t('ob.3.sub'))))]],
+    look: ['type', 'set.look', () => [group(h('h2', {}, t('set.text')), choose(t('set.text'), [['1', t('set.small')], ['1.2', t('set.big')], ['1.4', t('set.bigger')], ['1.8', '2×']], state.size, (v) => { save({ size: v }); resize(); }), h('p', { class: 'sample' }, t('set.sample'))),
+      group(h('h2', {}, t('set.colours')), choose(t('set.colours'), [['', t('set.auto'), 'smartphone'], ['light', t('set.light'), 'sun'], ['dark', t('set.dark'), 'moon']], state.theme, (v) => { save({ theme: v }); window.paint(v); }))]],
+    data: ['lock', 'set.data', () => [group(h('p', {}, t('set.privacy')), h('p', {}, h('b', {}, `${t('home.rx')}: `), t('rx.local'))),
+      h('section', { class: 'group danger' }, h('button', { class: 'btn', type: 'button', onclick: clear }, icon('trash-2'), t('set.clear')), h('button', { class: 'btn risky', type: 'button', onclick: wipe }, icon('trash-2'), t('set.wipe')))]],
+    ...(isNative && { server: ['wifi-off', 'set.server', () => { test(); return [group(h('p', { class: 'note' }, t('set.server.sub')), address, h('div', { class: 'row' }, h('button', { class: 'btn neel', type: 'button', onclick: () => {
+      const url = address.value.trim(); save({ server: url && !/^https?:\/\//.test(url) ? `http://${url}` : url }); address.value = serverUrl(); test();
+    } }, t('set.save'))), status)]; }] }),
+    about: ['info', 'set.about', () => [group(h('p', {}, t('set.about.text')), h('p', { class: 'hint' }, icon('info'), h('span', {}, t('ans.note')))), group(h('h2', {}, t('set.sources')), h('ul', { class: 'plain', lang: 'en' }, [...new Map(content.guides.map((g) => [g.source, new URL(g.url).origin])), ].map(([name, url]) => h('li', {}, h('a', { href: url, target: '_blank', rel: 'noopener' }, name)))))]],
+    licences: ['file-text', 'set.licences', () => [group(h('p', {}, t('set.credit')), h('p', { class: 'note' }, t('b.model')), h('ul', { class: 'plain', lang: 'en' }, ['three.js: MIT License', 'Lucide icons: ISC License', 'Plus Jakarta Sans, Inter, Noto Sans: SIL Open Font License 1.1', 'BodyParts3D: CC Attribution 4.0 International, joined and thinned for phones'].map((x) => h('li', {}, x))))]],
+  };
+  const open = parts[arg];
+  if (open) return h('div', { class: 'page' }, backTo('me', 'nav.me'), h('h1', {}, t(open[1])), h('div', { class: 'stackup' }, open[2]()));
+  const me = person('me'), rows = (...keys) => h('div', { class: 'rows' }, keys.filter((k) => parts[k]).map((k) => row(`#/me/${k}`, parts[k][0], t(parts[k][1]), k === 'language' && nameOf(state.lang))));
+  return h('div', { class: 'page' }, h('h1', {}, t('nav.me')),
+    h('a', { class: 'me-card', href: '#/me/family' }, h('i', { class: 'face' }, me.name ? [...me.name][0].toUpperCase() : icon('user-round')), h('span', {}, h('b', {}, me.name || t('for.me')), h('small', {}, [me.age && `${t('set.age')} ${me.age}`, me.sex && t(`sex.${me.sex}`)].filter(Boolean).join(' · ') || t('set.profile'))), icon('pencil')),
+    h('div', { class: 'rows' }, row('#/records', 'clipboard-list', t('home.records')), row('#/rx', 'pill', t('home.rx')), row('#/past', 'history', t('hist.title'))),
+    rows('family', 'language', 'sound', 'look'), rows('data', 'server', 'about', 'licences'),
+    installer && h('button', { class: 'btn neel wide', type: 'button', onclick: () => installer.prompt() }, icon('plus'), t('set.install')));
 }
 
+/** First opening: the phone's own language is suggested, and nothing is chosen until Continue. */
 function welcome() {
-  app.replaceChildren(h('div', { class: 'welcome' }, h('div', {}, h('header', {}, h('img', { src: 'icons/mark.svg', alt: '' }), h('h1', {}, 'Aarogya')),
-    languages(async (code) => { save({ lang: code }); await useLanguage(code); render(); }))));
+  const own = (navigator.languages || []).map((l) => l.slice(0, 2).toLowerCase()).map((l) => (l === 'or' ? 'od' : l)).find((l) => LANGS.some(([c]) => c === l)) || 'en';
+  let now = '';
+  const next = h('button', { class: 'btn neel wide', type: 'button', onclick: async () => { save({ lang: now }); await useLanguage(now); render(); } });
+  const list = languages((code) => choose(code)), sub = h('p', {});
+  const choose = async (code) => {
+    now = code; list.querySelectorAll('.lang').forEach((b, i) => b.setAttribute('aria-pressed', String(LANGS[i][0] === code)));
+    await useLanguage(code); if (now !== code) return;
+    sub.textContent = t('lang.sub'); next.replaceChildren(t('continue'), icon('arrow-right'));
+  };
+  choose(own);
+  app.replaceChildren(h('main', { class: 'welcome' }, h('div', {}, h('header', {}, h('img', { src: 'icons/mark.svg', alt: '' }), h('h1', {}, 'Aarogya'), sub), list, h('div', { class: 'sticky' }, next))));
 }
 
 let slide = 1;
 function onboarding() {
   const done = () => { save({ seen: true }); render(); };
-  const art = slide === 1 ? h('div', { class: 'art words', 'aria-hidden': 'true' }, ['ಕನ್ನಡ', 'తెలుగు', 'தமிழ்', 'हिन्दी', 'മലയാളം', 'English'].map((x) => h('span', {}, x)), h('i', { class: 'mic' }, icon('mic')))
-    : slide === 2 ? h('div', { class: 'art' }, bodyView({ still: true, part: 'nose', tag: false })) : h('div', { class: 'art help', 'aria-hidden': 'true' }, [['hand-heart', 'rs.care'], ['triangle-alert', 'rs.warn'], ['stethoscope', 'rs.when']].map(([i, k]) => h('p', {}, icon(i), t(k))));
-  app.replaceChildren(h('main', { class: 'onboard' }, h('button', { class: 'quiet', type: 'button', onclick: done }, t('ob.skip')), art,
-    h('div', {}, h('h1', {}, t(`ob.${slide}`)), h('p', { class: 'lead' }, t(`ob.${slide}.sub`)), h('p', { class: 'dots', 'aria-label': `${slide} / 3`, role: 'img' }, [1, 2, 3].map((x) => h('i', { class: x === slide ? 'on' : '' }))),
-      h('button', { class: 'btn neel wide', type: 'button', onclick: () => { if (slide === 3) done(); else { slide += 1; onboarding(); } } }, t(slide === 3 ? 'ob.start' : 'ob.next')))));
+  let body;
+  const art = slide === 1 ? h('div', { class: 'art words', 'aria-hidden': 'true' }, ['ಕನ್ನಡ', 'తెలుగు', 'தமிழ்', 'हिन्दी', 'മലയാളം', 'English'].map((x) => h('span', {}, x)), h('i', { class: 'orb' }, icon('mic')))
+    : slide === 2 ? h('div', { class: 'art' }, body = bodyView({ peek: true, tag: true, onpick: (id, s) => { clearTimeout(tour); body.show(id, s); } }))
+      : h('div', { class: 'art help' }, [['clipboard-list', 'rs.care'], ['triangle-alert', 'rs.warn'], ['stethoscope', 'rs.when']].map(([i, k]) => h('p', {}, icon(i), h('span', {}, t(k)))));
+  const tour = slide === 2 && setTimeout(() => art.isConnected && body.show('knee', 'left'), 2200); // one short example; then it is theirs to try
+  app.replaceChildren(h('main', { class: 'onboard' }, h('div', { class: 'headrow' }, slide > 1 ? h('button', { class: 'round pale', type: 'button', 'aria-label': t('back'), onclick: () => { slide -= 1; onboarding(); } }, icon('chevron-left')) : h('i', {}), h('button', { class: 'quiet', type: 'button', onclick: done }, t('ob.skip'))), art,
+    h('div', {}, h('p', { class: 'dots', 'aria-label': `${slide} / 3`, role: 'img' }, [1, 2, 3].map((x) => h('i', { class: x === slide ? 'on' : '' }))), h('h1', {}, t(`ob.${slide}`)), h('p', { class: 'lead' }, slide === 2 ? t('ob.try') : t(`ob.${slide}.sub`)),
+      h('button', { class: 'btn neel wide', type: 'button', onclick: () => { if (slide === 3) done(); else { slide += 1; onboarding(); } } }, t(slide === 3 ? 'ob.start' : 'ob.next'), icon('arrow-right')))));
   scrollTo(0, 0);
 }
 
 const resize = () => {
   document.documentElement.style.setProperty('--scale', state.size);
-  document.documentElement.dataset.text = Number(state.size) > 1 ? 'big' : '';
+  document.documentElement.dataset.text = Number(state.size) > 1.5 ? 'big huge' : Number(state.size) > 1 ? 'big' : '';
 };
 
 const PAGES = { home: pageHome, assess: pageAssess, result: pageResult, example: pageExample, body: pageBody, ask: pageAsk, check: pageCheck, aid: pageAid, records: pageRecords, rx: pageRx, doctor: pageDoctor, hospital: pageHospital, past: pagePast, me: pageSettings, settings: pageSettings };
@@ -338,10 +393,12 @@ const TAB = { check: 'aid', past: 'me', records: 'me', rx: 'me', settings: 'me',
 function render() {
   if (!state.lang) { welcome(); return; }
   if (!state.seen && !state.past.length && !location.hash) { onboarding(); return; }
+  document.documentElement.classList.remove('locked');
   const [asked, arg] = location.hash.replace(/^#\//, '').split('/').filter(Boolean);
   const page = PAGES[asked] ? asked : 'home', tab = TAB[page] || page;
   app.replaceChildren(h('div', { class: 'shell', 'data-page': page },
-    h('header', { class: 'top' }, h('a', { class: 'brand', href: '#/home' }, h('img', { src: 'icons/mark.svg', alt: '' }), h('span', {}, t('app'))),
+    h('header', { class: 'top' }, h('a', { class: 'brand', href: '#/home', 'aria-label': t('app') }, h('img', { src: 'icons/mark.svg', alt: '' }), h('span', {}, t('app'))),
+      page === 'home' && h('button', { class: 'pill lang-pill', type: 'button', 'aria-label': `${t('set.language')}: ${nameOf(state.lang)}`, onclick: pickLanguage }, icon('languages'), h('span', {}, nameOf(state.lang))),
       page === 'ask' && thread.length > 0 && h('button', { class: 'pill', type: 'button', 'aria-label': t('new'), onclick: () => { silence(); thread = []; who = 'me'; render(); } }, icon('plus')),
       page === 'ask' && !thread.length && state.past.length > 0 && h('a', { class: 'pill', href: '#/past', 'aria-label': t('hist.title') }, icon('history')),
       h('button', { class: 'pill sos', type: 'button', 'aria-label': `112, 108. ${t('call.title')}`, onclick: openCalls }, icon('phone'), '112 · 108')),

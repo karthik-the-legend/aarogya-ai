@@ -15,11 +15,13 @@ export function serverUrl() {
   return (state.server || (apart ? DEFAULT_SERVER : '')).replace(/\/+$/, '');
 }
 
-async function call(path, options, ms) {
+async function call(path, options, ms, stop) {
   if (apart && !serverUrl()) throw new ApiError('server');
   let response;
+  const over = new AbortController(), late = setTimeout(() => over.abort(), ms); // the whole reply must arrive in this time
+  stop?.addEventListener('abort', () => { clearTimeout(late); over.abort(); });
   try {
-    response = await fetch(serverUrl() + path, { ...options, signal: AbortSignal.timeout(ms) });
+    response = await fetch(serverUrl() + path, { ...options, signal: over.signal });
   } catch {
     throw new ApiError(navigator.onLine ? 'server' : 'offline');
   }
@@ -31,8 +33,8 @@ async function call(path, options, ms) {
 const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
 /** Calls onStage for progress and resolves with the final answer event. */
-export async function ask(body, onStage) {
-  const response = await call('/api/ask', json(body), 90000);
+export async function ask(body, onStage, stop) {
+  const response = await call('/api/ask', json(body), 90000, stop);
   const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
   let buffer = '';
   try {

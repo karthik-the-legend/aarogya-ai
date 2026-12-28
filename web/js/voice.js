@@ -59,6 +59,14 @@ export function silence() {
   window.speechSynthesis?.cancel();
 }
 
+/** Holds or goes on with the reading. Returns whether it is now held. */
+export function pause() {
+  const own = window.speechSynthesis;
+  if (player) { if (player.paused) { player.play(); return false; } player.pause(); return true; }
+  if (own?.speaking) { if (own.paused) { own.resume(); return false; } own.pause(); return true; }
+  return false;
+}
+
 /** Reads aloud with the server's voice, or the phone's own voice when offline. */
 export async function read(text, lang) {
   silence();

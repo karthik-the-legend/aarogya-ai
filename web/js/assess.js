@@ -1,7 +1,7 @@
 // The guided health check: a few short cards, one question at a time, then a summary.
 // Nothing here decides what is an emergency: that is content.json (signs) and triage.json (words).
 import { ask, followUp } from './api.js';
-import { bodyView, partList, partName } from './bodyview.js';
+import { bodyView, partList, partName, searchBox } from './bodyview.js';
 import { h, icon, toast } from './dom.js';
 import { addReport, filePick, files, rxCard } from './records.js';
 import { isPlace } from './regions.js';
@@ -25,6 +25,8 @@ const NOTICE = {
   upper_abdomen: 'nausea vomiting acidity gas appetite fever loose', lower_abdomen: 'loose constipation gas urine_burn nausea vomiting fever', back: 'stiff move leg_pain tingling fever urine_burn injury',
   skin: 'rash itching redness blisters dry_skin swelling warm fever', whole_body: 'fever chills body_pain tired headache cough runny_nose nausea loose rash', limb: `${JOINT} tingling rash`,
 };
+/** The symptoms offered for a part of the body. */
+export const noticed = (part) => (NOTICE[part || 'whole_body'] || NOTICE.limb).split(' ').map((k) => `sx.${k}`);
 const CONDITIONS = { diabetes: 'diabetes', bp: 'high blood pressure', heart: 'heart disease', asthma: 'asthma', kidney: 'kidney disease' };
 
 const blank = (part = '', side = '') => ({ id: newId(), card: 'who', who: 'me', months: false, dob: '', guardian: '', agreed: false, text: '', topics: [], part, side, chosen: Boolean(part), symptoms: [], more: '', start: '', date: '', trend: '', bad: 0, pattern: '', better: '', before: '', taken: '', takenWhat: '', plan: null, answers: [], safe: [], consent: false,
@@ -74,8 +76,8 @@ const voice = (label, key, props = {}) => {
   const box = h('textarea', { class: 'text', rows: 2, maxlength: 280, 'aria-label': label, value: d[key], oninput: () => { d[key] = box.value; }, ...props });
   return h('div', { class: 'voice' }, box, h('button', { class: 'round', type: 'button', 'aria-label': `${t('home.speak')}: ${label}`, onclick: () => dictate((text) => { box.value = [box.value.trim(), text].filter(Boolean).join(' ').slice(0, 600); d[key] = box.value; }) }, icon('mic')));
 };
-const yesNo = [['yes', 'say.yes'], ['no', 'say.no'], ['unsure', 'say.unsure']];
-const say = (options) => options.map(([v, k]) => [v, t(k)]);
+const yesNo = [['yes', 'say.yes', 'check'], ['no', 'say.no', 'x'], ['unsure', 'say.unsure', 'circle-question-mark']];
+const say = (options) => options.map(([v, k, pic]) => [v, t(k), pic]);
 
 /* The cards. `ok` returns an error text, or false to stop, before moving on. */
 
@@ -109,11 +111,11 @@ const CARDS = {
   } },
 
   problem: { step: 3, title: () => t(d.who === 'me' ? 'as.problem' : 'as.problem.other'), draw() {
-    return [voice(t('as.write'), 'text', { rows: 3, maxlength: 600, placeholder: t('as.write') }), h('p', { class: 'ask' }, t('as.pick')),
-      pick(t('as.pick'), Object.entries(TOPICS).map(([id, x]) => [id, t(x.say), x.icon]), () => d.topics, (id) => {
+    const tiles = pick(t('as.pick'), Object.entries(TOPICS).map(([id, x]) => [id, t(x.say), x.icon]), () => d.topics, (id) => {
         const x = TOPICS[id], add = () => { d.topics = flip(d.topics, id); };
         if (x.guide && !d.topics.includes(id) && !d.safe.includes(id)) emergency(x.guide, { off: () => { d.safe.push(id); add(); redraw(); } }); else add();
-      }, 'topics3')];
+      }, 'topics3');
+    return [voice(t('as.write'), 'text', { rows: 3, maxlength: 600, placeholder: t('as.write') }), h('p', { class: 'ask' }, t('as.pick')), searchBox((q) => tiles.querySelectorAll('.pick').forEach((b, i, all) => { b.hidden = i < all.length - 1 && !b.textContent.toLowerCase().includes(q); })), tiles];
   }, ok() {
     if (!d.text.trim() && !d.topics.some((x) => x !== 'other') && !d.part) return t('as.need.problem');
     if (!safeWords(d.text, next)) return false;
@@ -130,20 +132,24 @@ const CARDS = {
   } },
 
   symptoms: { step: 4, title: () => t('d.with'), draw() {
-    const base = (NOTICE[d.part || 'whole_body'] || NOTICE.limb).split(' ').map((k) => `sx.${k}`), own = (d.plan?.symptoms || []).filter((x) => !base.some((k) => t(k).toLowerCase() === x.toLowerCase()));
+    const base = noticed(d.part), own = (d.plan?.symptoms || []).filter((x) => !base.some((k) => t(k).toLowerCase() === x.toLowerCase()));
     return [pick(t('d.with'), [...base, ...own].map((k) => [k, symptomText(k)]), () => d.symptoms, (v) => { d.symptoms = flip(d.symptoms, v); }, 'chips'), voice(t('sy.other'), 'more', { placeholder: t('as.write') })];
   }, ok: () => (safeWords(d.more, next) ? '' : false) },
 
-  start: { step: 4, title: () => t('d.start'), draw: () => [pick(t('d.start'), [0, 1, 2, 3, 4, 5].map((i) => [i, t(`d.start.${i}`)]), () => d.start, (v) => { d.start = v; d.date = ''; next(); }),
+  start: { step: 4, title: () => t('d.start'), draw: () => [pick(t('d.start'), [0, 1, 2, 3, 4, 5].map((i) => [i, t(`d.start.${i}`)]), () => d.start, (v) => { d.start = v; d.date = ''; next(); }, 'line'),
     field(t('d.start.date'), 'date', { type: 'date', max: new Date().toISOString().slice(0, 10), oninput: (e) => { d.date = e.target.value; d.start = ''; } })] },
-  trend: { step: 4, title: () => t('d.trend'), draw: () => pick(t('d.trend'), say([['better', 'd.trend.better'], ['same', 'd.trend.same'], ['worse', 'd.trend.worse'], ['unsure', 'say.unsure']]), () => d.trend, (v) => { d.trend = v; next(); }) },
-  bad: { step: 4, title: () => t('d.bad'), draw: () => [pick(t('d.bad'), Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), () => d.bad, (v) => { d.bad = v; }, 'ten'), h('p', { class: 'ends' }, h('span', {}, `1 = ${t('d.bad.1')}`), h('span', {}, `10 = ${t('d.bad.10')}`))] },
-  pattern: { step: 4, when: () => d.part !== 'skin', title: () => t('d.pattern'), draw: () => pick(t('d.pattern'), say([['all', 'd.pattern.all'], ['some', 'd.pattern.some'], ['unsure', 'say.unsure']]), () => d.pattern, (v) => { d.pattern = v; next(); }) },
+  trend: { step: 4, title: () => t('d.trend'), draw: () => pick(t('d.trend'), say([['better', 'd.trend.better', 'trending-down'], ['same', 'd.trend.same', 'minus'], ['worse', 'd.trend.worse', 'trending-up'], ['unsure', 'say.unsure', 'circle-question-mark']]), () => d.trend, (v) => { d.trend = v; next(); }, 'rows') },
+  bad: { step: 4, title: () => t('d.bad'), draw() {
+    const now = h('p', { class: 'score', role: 'status' }), sync = () => { now.replaceChildren(h('b', {}, d.bad ? String(d.bad) : '–'), ' / 10'); };
+    sync();
+    return [now, pick(t('d.bad'), Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), () => d.bad, (v) => { d.bad = v; sync(); }, 'ten'), h('p', { class: 'ends' }, h('span', {}, `1 = ${t('d.bad.1')}`), h('span', {}, `10 = ${t('d.bad.10')}`))];
+  } },
+  pattern: { step: 4, when: () => d.part !== 'skin', title: () => t('d.pattern'), draw: () => pick(t('d.pattern'), say([['all', 'd.pattern.all', 'p-all'], ['some', 'd.pattern.some', 'p-some'], ['unsure', 'say.unsure', 'circle-question-mark']]), () => d.pattern, (v) => { d.pattern = v; next(); }, 'rows') },
   better: { step: 4, title: () => t('d.better'), sub: () => t('as.optional'), draw: () => voice(t('d.better'), 'better', { rows: 3 }), ok: () => (safeWords(d.better, next) ? '' : false) },
-  before: { step: 4, title: () => t('d.before'), draw: () => pick(t('d.before'), say(yesNo), () => d.before, (v) => { d.before = v; next(); }) },
+  before: { step: 4, title: () => t('d.before'), draw: () => pick(t('d.before'), say(yesNo), () => d.before, (v) => { d.before = v; next(); }, 'rows') },
   taken: { step: 4, title: () => t('d.taken'), draw() {
     const what = h('div', {}); const sync = () => what.replaceChildren(...(d.taken === 'yes' ? [h('p', { class: 'ask' }, t('d.taken.what')), voice(t('d.taken.what'), 'takenWhat')] : []));
-    sync(); return [pick(t('d.taken'), say(yesNo), () => d.taken, (v) => { d.taken = v; sync(); }), what];
+    sync(); return [pick(t('d.taken'), say(yesNo), () => d.taken, (v) => { d.taken = v; sync(); }, 'rows'), what];
   }, ok: () => (safeWords(d.takenWhat, next) ? '' : false) },
 
   follow: { step: 4, when: () => Boolean(asking) || d.plan?.questions?.length > 0, title: () => t('f.title'), draw() {
@@ -158,15 +164,18 @@ const CARDS = {
     });
   } },
 
-  health: { step: 5, title: () => t('st.5'), sub: () => t('h.sub'), draw: () => [
-    h('p', { class: 'ask' }, t('set.conditions')), pick(t('set.conditions'), Object.entries(CONDITIONS).map(([k, v]) => [v, t(`cond.${k}`)]), () => d.conditions, (v) => { d.conditions = flip(d.conditions, v); }, 'chips'),
-    field(t('h.medicines'), 'medicines'), field(t('h.allergy'), 'allergy'), field(t('h.surgery'), 'surgery'), field(t('h.family'), 'family'),
-    years() >= 15 && ['tobacco', 'alcohol'].map((k) => h('label', { class: 'agree' }, h('input', { type: 'checkbox', checked: d[k], onchange: (e) => { d[k] = e.target.checked; } }), h('span', {}, t(`h.${k}`)))),
-    filePick(t('h.report'), async (f) => { if (await addReport(f, d.who)) toast(`${f.name} ✓`); }), h('p', { class: 'note' }, t('rx.local'))],
-  ok() { remember(); return ''; } },
+  health: { step: 5, title: () => t('st.5'), sub: () => t('h.sub'), draw() {
+    // What is already filled in stays open; the rest opens with a tap.
+    const fold = (name, title, filled, ...inside) => h('details', { class: 'fold', open: Boolean(filled) }, h('summary', {}, icon(name), h('span', {}, title), icon('chevron-down')), h('div', {}, inside));
+    return [h('div', { class: 'group' }, h('p', { class: 'ask' }, t('set.conditions')), pick(t('set.conditions'), Object.entries(CONDITIONS).map(([k, v]) => [v, t(`cond.${k}`)]), () => d.conditions, (v) => { d.conditions = flip(d.conditions, v); }, 'chips')),
+      h('div', { class: 'group' }, field(t('h.medicines'), 'medicines'), field(t('h.allergy'), 'allergy')),
+      fold('history', t('h.surgery'), d.surgery, field(t('h.surgery'), 'surgery')), fold('users', t('h.family'), d.family, field(t('h.family'), 'family')),
+      years() >= 15 && h('div', { class: 'group' }, ['tobacco', 'alcohol'].map((k) => h('label', { class: 'agree' }, h('input', { type: 'checkbox', checked: d[k], onchange: (e) => { d[k] = e.target.checked; } }), h('span', {}, t(`h.${k}`))))),
+      h('div', { class: 'group' }, filePick(t('h.report'), async (f) => { if (await addReport(f, d.who)) toast(`${f.name} ✓`); }), h('p', { class: 'note' }, t('rx.local')))];
+  }, ok() { remember(); return ''; } },
 
-  review: { step: 6, title: () => t('rv.title'), go: 'rv.go', draw() {
-    const row = (label, value, card) => h('div', {}, h('dt', {}, label), h('dd', { class: value ? '' : 'none' }, h('span', {}, value || t('rv.empty')), h('button', { class: 'round pale', type: 'button', 'aria-label': `${t('rv.edit')}: ${label}`, onclick: () => { d.card = card; redraw(); } }, icon('pencil'))));
+  review: { step: 6, title: () => t('rv.title'), sub: () => t('rv.sub'), go: 'rv.go', draw() {
+    const row = (label, value, card) => h('div', {}, h('dt', {}, label), h('dd', { class: value ? '' : 'none' }, h('span', {}, value || t('rv.empty')), h('button', { class: 'round pale', type: 'button', 'aria-label': `${t('rv.edit')}: ${label}`, onclick: () => { d.card = card; d.back = { group: group(), text: concern() }; redraw(); } }, icon('pencil'))));
     return [h('dl', { class: 'review' }, row(t('st.1'), [t(`for.${d.who}`), d.name, `${t('set.age')} ${d.months && !d.dob ? `${d.age} (${t('as.age.months')})` : Math.floor(years())}`, t(`sex.${d.sex}`), d.pregnant && t('set.pregnant')].filter(Boolean).join(' · '), 'who'),
       row(t('rs.concern'), concern(), 'problem'), row(t('rs.part'), d.part && partName(d.part, d.side), 'where'), row(t('rs.symptoms'), [...d.symptoms.map(symptomText), d.more].filter(Boolean).join(', '), 'symptoms'),
       row(t('rs.since'), started(), 'start'), row(t('d.trend'), d.trend && t(d.trend === 'unsure' ? 'say.unsure' : `d.trend.${d.trend}`), 'trend'), row(t('d.bad'), d.bad ? `${d.bad} / 10` : '', 'bad'),
@@ -208,19 +217,35 @@ function next() {
   const wrong = CARDS[d.card].ok?.();
   if (wrong === false) return;
   if (wrong) { const el = document.getElementById('wrong'); el.textContent = wrong; el.scrollIntoView({ block: 'center' }); return; }
-  if (d.card === 'review') finish(); else step(1);
+  if (d.card === 'review') { finish(); return; }
+  if (!d.back) { step(1); return; }
+  // Changed from the last page: go straight back there. A new age group has its own danger signs, and a
+  // new problem its own questions, so those are shown first.
+  if (d.card === 'who' && group() !== d.back.group) { d.back.group = group(); d.card = 'signs'; } else if (d.card === 'problem' && concern() !== d.back.text) { d.back.text = concern(); d.card = 'where'; } else if (d.card === 'where' && !d.symptoms.length) d.card = 'symptoms'; else if (d.card === 'symptoms' && (asking || d.plan?.questions?.some((_, i) => !d.answers[i]))) d.card = 'follow'; else { d.card = 'review'; d.back = null; }
+  keep(); redraw();
 }
 function redraw() { const old = document.getElementById('assess'); if (old) { old.replaceWith(draw()); scrollTo(0, 0); document.getElementById('ask-title')?.focus({ preventScroll: true }); } }
 
+/** Six real sections. The one being filled in shows how much of it is done. */
+function sections(step) {
+  const all = deck(), mine = all.filter((k) => CARDS[k].step === step), at = (mine.indexOf(d.card) + 1) / mine.length;
+  return h('div', { class: 'bar six', 'aria-hidden': 'true' }, [1, 2, 3, 4, 5, 6].map((n) => h('i', {}, h('b', { style: `width:${n < step ? 100 : n === step ? Math.round(at * 100) : 0}%` }))));
+}
 function draw() {
-  const c = CARDS[d.card], all = deck(), title = c.title(), inside = c.draw();
+  const c = CARDS[d.card], title = c.title(), inside = c.draw();
   const box = h('div', { class: 'card-in' }, inside);
   const words = () => [title, c.sub?.(), ...[...box.querySelectorAll('.ask, .hint, .pick, .sign, .field, dt, dd')].map((x) => (x.firstChild?.nodeType === 3 ? x.firstChild.data : x.textContent))].filter(Boolean).join('.\n').slice(0, 3000);
-  return h('div', { class: 'page flow', id: 'assess' },
-    h('div', { class: 'flow-top' }, h('button', { class: 'round pale', type: 'button', 'aria-label': t('back'), onclick: () => (d.card === 'who' ? go('home') : step(-1)) }, icon('chevron-left')),
-      h('div', {}, h('p', {}, h('b', {}, t('step', { n: c.step })), ` · ${t(`st.${c.step}`)}`), h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: `width:${Math.round((all.indexOf(d.card) + 1) / all.length * 100)}%` }))), speaker(words)),
+  return h('div', { class: 'page flow', id: 'assess', 'data-card': d.card },
+    h('div', { class: 'flow-top' }, h('button', { class: 'round pale', type: 'button', 'aria-label': t('back'), onclick: () => { if (d.back) { d.card = 'review'; d.back = null; redraw(); } else if (d.card === 'who') go('home'); else step(-1); } }, icon('chevron-left')),
+      h('div', {}, h('p', {}, h('b', {}, t('step', { n: c.step })), ` · ${t(`st.${c.step}`)}`), sections(c.step)), speaker(words)),
+    c.step === 4 && d.card !== 'where' && concern() && h('p', { class: 'topic-now' }, icon('activity'), h('span', {}, [concern(), d.part && d.chosen && partName(d.part, d.side)].filter(Boolean).join(' · '))),
     h('h1', { id: 'ask-title', tabindex: -1 }, title), c.sub && h('p', { class: 'lead' }, c.sub()), box, h('p', { class: 'wrong', id: 'wrong', role: 'alert' }),
-    h('div', { class: 'sticky' }, h('button', { class: 'btn neel wide', type: 'button', onclick: next }, t(c.go || 'next'), icon('chevron-right'))));
+    h('div', { class: 'sticky' }, h('button', { class: 'btn neel wide', type: 'button', onclick: next }, t(c.go || 'next'), icon('arrow-right'))));
+}
+
+/** Starts a health check from the 3D body, with the part and what was noticed there already filled in. */
+export function begin(part, side, symptoms = []) {
+  d = { ...blank(isPlace(part) ? part : '', side || ''), symptoms }; keep(); go('assess');
 }
 
 export function pageAssess(arg = '') {
@@ -254,16 +279,16 @@ function saved(text) {
 }
 
 async function finish() {
-  const mine = d, text = concern(), stage = h('p', { class: 'stage-text', role: 'status' }, t('stage.understanding')), bar = h('div', { class: 'bar' }, h('i', { style: 'width:12%' }));
-  document.getElementById('assess').replaceWith(h('div', { class: 'page flow working', id: 'assess' }, bodyView({ part: d.part, side: d.side, still: true, inside: 1 }), stage, bar, h('p', { class: 'note' }, t('ans.note'))));
+  const mine = d, text = concern(), stop = new AbortController(), stage = h('p', { class: 'stage-text', role: 'status' }, t('stage.understanding')), bar = h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: 'width:12%' }));
+  document.getElementById('assess').replaceWith(h('div', { class: 'page flow working', id: 'assess' }, bodyView({ part: d.part, side: d.side, still: true }), stage, bar, h('button', { class: 'quiet', type: 'button', onclick: () => { stop.abort(); if (d === mine) document.getElementById('assess')?.replaceWith(draw()); } }, t('mic.cancel')), h('p', { class: 'note' }, t('ans.note'))));
   scrollTo(0, 0);
   let answer;
   try {
     answer = await ask({ query: text.slice(0, 600), lang: state.lang, history: [], not_emergency: d.safe.length > 0, profile: profile(), details: details() }, (e) => {
       stage.textContent = t(`stage.${e.stage}`); bar.firstChild.style.width = { understanding: '25%', reading: '55%', checking: '82%' }[e.stage] || '90%';
-    });
+    }, stop.signal);
   } catch { answer = saved(text); }
-  if (d !== mine) return;
+  if (d !== mine || stop.signal.aborted) return;
   const { plan: planned, consent, safe, card, ...facts } = d;
   const check = { id: d.id, at: Date.now(), lang: state.lang, concern: text, level: answer.level || 'info', question_en: answer.question_en || planned?.question_en || '', age: ageText(), group: group(), details: details(), d: facts, answer };
   save({ checks: [check, ...state.checks.filter((c) => c.id !== check.id)].slice(0, 40), draft: null }); d = null;
@@ -286,25 +311,29 @@ export function drawResult(c, demo = false) {
   if (!demo) files('rx').then((all) => { const own = all.filter((x) => x.who === f.who); if (own.length) mine.append(h('h3', {}, t('med.have')), h('p', { class: 'hint' }, icon('info'), t('rx.original')), ...own.slice(0, 3).map((x) => rxCard(x))); }).catch(() => {});
   const facts = Object.entries({ 'Sex at birth': c.details.sex, 'Body part': c.details.place_on_body, Symptoms: c.details.symptoms.join(', '), Started: c.details.started, Change: c.details.change, 'Severity (own rating)': c.details.severity, Pattern: c.details.pattern, 'Better or worse with': c.details.better_or_worse_with, 'Had before': c.details.had_before, 'Already taken': c.details.already_taken, 'Regular medicines': c.details.medicines_now, Allergies: c.details.allergies, Operations: c.details.past_operations, 'Tobacco or alcohol': c.details.smoking_or_alcohol, 'Family illness': c.details.illness_in_family, 'Other answers': c.details.follow_up_answers.join('; ') }).filter(([, v]) => v);
   const note = () => openNote({ patient: f.name || PATIENT[f.who], about: { age: c.age, pregnant: f.pregnant, conditions: f.conditions }, level: emergencyNow ? 'red' : c.level, at: c.at, items: [{ own: c.concern, en: c.question_en, lang: c.lang }], extra: facts });
+  const actions = !demo && h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: note }, icon('clipboard-list'), t('doc.button')), h('button', { class: 'btn', type: 'button', onclick: () => sendText(`${c.concern}\n\n${text}`) }, icon('share-2'), t('ans.share')));
+  const where = isPlace(f.part) ? `#/body/${[f.part, f.side].filter(Boolean).join('-')}` : '#/body';
+  // What to do comes first, then when it is urgent. The body is a small picture that opens the full view.
   return page(demo ? h('p', { class: 'hint demo' }, icon('info'), h('b', {}, t('rs.example'))) : backTo('records'), h('h1', {}, t('rs.title')),
     a.offline && h('p', { class: 'hint' }, icon('wifi-off'), t(navigator.onLine ? 'conn.server' : 'rs.offline')),
-    band(emergencyNow ? 'red' : c.level, emergencyNow ? t('red.title') : t(`level.${c.level}`)),
-    emergencyNow && [h('p', { class: 'headline' }, t('red.body')), callButton('112'), callButton('108')], a.if_now && h('a', { class: 'btn call', href: 'tel:108' }, icon('phone'), t('red.ifnow')),
-    c.level === 'green' && h('p', { class: 'hint' }, icon('info'), t('rs.not')),
+    h('section', { class: `card next ${emergencyNow ? 'red' : c.level}` }, band(emergencyNow ? 'red' : c.level, emergencyNow ? t('red.title') : t(`level.${c.level}`)), h('div', { class: 'body' },
+      emergencyNow && [h('p', { class: 'headline' }, t('red.body')), callButton('112'), callButton('108')], a.if_now && h('a', { class: 'btn call', href: 'tel:108' }, icon('phone'), t('red.ifnow')),
+      a.headline && h('p', { class: a.headline.length > 110 ? 'headline long' : 'headline' }, a.headline), c.level === 'green' && h('p', { class: 'hint' }, icon('info'), t('rs.not')), missing && h('p', { class: 'hint' }, icon('info'), t('rs.missing')), listenButton(text, c.lang))),
     h('div', { class: 'result' },
-      h('div', { class: 'left' }, h('section', { class: 'card shown' }, bodyView({ part: f.part, side: f.side }), h('div', { class: 'body' }, h('p', {}, h('small', {}, t('rs.part')), h('b', {}, partName(f.part, f.side))), signs.length > 0 && h('ul', { class: 'tags' }, signs.map((s) => h('li', {}, s)))))),
       h('div', { class: 'right' },
-        h('div', { class: 'row' }, listenButton(text, c.lang), !demo && h('button', { class: 'btn', type: 'button', onclick: note }, icon('clipboard-list'), t('doc.button')), !demo && h('button', { class: 'btn', type: 'button', onclick: () => sendText(`${c.concern}\n\n${text}`) }, icon('share-2'), t('ans.share'))),
-        h('section', { class: 'card part' }, h('div', { class: 'body' }, a.headline && h('p', { class: a.headline.length > 110 ? 'headline long' : 'headline' }, a.headline),
-          h('dl', { class: 'facts' }, [[t('rs.concern'), c.concern], [t('rs.since'), since || t('rv.empty')], [t('rs.date'), day(c.at)]].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))), missing && h('p', { class: 'hint' }, icon('info'), t('rs.missing')))),
-        emergencyNow && guide(a.guide) ? panel('', 'shield-plus', `${t('red.meanwhile')}: ${t(`g.${a.guide}.title`)}`, guideBody(a.guide)) : [
-          panel('maybe', 'info', t('rs.maybe'), possible.length ? [h('p', { class: 'note' }, t('rs.maybe.sub')), h('ul', { class: 'maybes' }, possible.map(([k, v]) => h('li', {}, h('b', {}, k), v && h('span', {}, v))))] : h('p', {}, t('rs.unsure'))),
-          (a.do?.length > 0 || a.avoid?.length > 0) && panel('', 'hand-heart', t('rs.care'), a.do?.length > 0 && list('yes', 'check', a.do), a.avoid?.length > 0 && [h('h3', {}, t('ans.avoid')), list('stop', 'ban', a.avoid)], a.guide && a.guide !== 'paracetamol' && h('a', { class: 'btn', href: `#/aid/${a.guide}` }, icon('shield-plus'), t('ans.guide')))],
-        panel('', 'pill', t('rs.med'), h('p', { class: 'rule' }, t('med.rule')), mine, h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/doctor' }, icon('stethoscope'), t('home.doctor')), h('a', { class: 'btn', href: '#/rx/new' }, icon('upload'), t('rx.add')), h('a', { class: 'btn', href: '#/aid/paracetamol' }, icon('shield-plus'), t('med.safe')))),
-        panel('warn', 'triangle-alert', t('rs.warn'), a.doctor?.length > 0 && [h('p', {}, t('rs.warn.sub')), list('', 'circle-alert', a.doctor)], h('h3', {}, t('rs.urgent')), list('stop', 'siren', urgent), h('div', { class: 'two' }, callButton('112'), callButton('108'))),
-        panel('', 'stethoscope', t('rs.when'), h('p', {}, t('rs.when.sub')), h('div', { class: 'stackup' }, outside('option main', 'https://esanjeevani.mohfw.gov.in/', 'video', t('dr.online'), t('dr.online.sub')), h('a', { class: 'option', href: '#/doctor' }, icon('stethoscope'), h('span', {}, t('dr.near')), icon('chevron-right')), h('a', { class: 'option', href: '#/hospital' }, icon('hospital'), h('span', {}, t('home.hospital')), icon('chevron-right')))),
-        a.sources?.length > 0 && h('details', { class: 'card part' }, h('summary', {}, icon('book-open'), t('ans.sources')), h('ul', {}, a.sources.map((s) => h('li', {}, s.url ? h('a', { href: s.url, target: '_blank', rel: 'noopener' }, s.title) : s.title, s.org && `, ${s.org}`, s.quote && h('q', { lang: 'en' }, `${s.quote}…`))))),
-        h('p', { class: 'note' }, t('ans.note')), h('a', { class: 'btn neel wide', href: '#/assess/new' }, icon('clipboard-plus'), t(demo ? 'rs.own' : 'home.start')))));
+        emergencyNow && guide(a.guide) && panel('', 'shield-plus', `${t('red.meanwhile')}: ${t(`g.${a.guide}.title`)}`, guideBody(a.guide)),
+        panel('warn', 'triangle-alert', t('rs.warn'), a.doctor?.length > 0 && [h('p', {}, t('rs.warn.sub')), list('', 'circle-alert', a.doctor)], h('div', { class: 'urgent' }, h('h3', {}, t('rs.urgent')), list('stop', 'siren', urgent)), h('div', { class: 'two' }, callButton('112'), callButton('108'))),
+        !emergencyNow && (a.do?.length > 0 || a.avoid?.length > 0) && panel('', 'hand-heart', t('rs.care'), a.do?.length > 0 && list('yes', 'check', a.do), a.avoid?.length > 0 && [h('h3', {}, t('ans.avoid')), list('stop', 'x', a.avoid)], a.guide && a.guide !== 'paracetamol' && h('a', { class: 'btn', href: `#/aid/${a.guide}` }, icon('shield-plus'), t('ans.guide'))),
+        !emergencyNow && panel('maybe', 'info', t('rs.maybe'), possible.length ? [h('p', { class: 'note' }, t('rs.maybe.sub')), h('div', { class: 'maybes' }, possible.map(([k, v]) => (v ? h('details', { class: 'fold' }, h('summary', {}, h('span', {}, k), icon('chevron-down')), h('p', {}, v)) : h('p', {}, k))))] : h('p', {}, t('rs.unsure'))),
+        panel('', 'pill', t('rs.med'), h('p', { class: 'rule' }, t('med.rule')), mine, h('div', { class: 'row' }, h('a', { class: 'btn', href: '#/rx/new' }, icon('upload'), t('rx.add')), h('a', { class: 'btn', href: '#/aid/paracetamol' }, icon('shield-plus'), t('med.safe')))),
+        panel('', 'stethoscope', t('rs.when'), h('p', {}, t('rs.when.sub')), h('div', { class: 'stackup' }, outside('option main', 'https://esanjeevani.mohfw.gov.in/', 'video', t('dr.online'), t('dr.online.sub')), h('a', { class: 'option', href: '#/doctor' }, icon('stethoscope'), h('span', {}, t('dr.near')), icon('chevron-right')), h('a', { class: 'option', href: '#/hospital' }, icon('hospital'), h('span', {}, t('home.hospital')), icon('chevron-right'))))),
+      h('div', { class: 'left' }, h('section', { class: 'card shown' }, h('h2', {}, t('rs.reported')), h('div', { class: 'body' },
+        h('a', { class: 'thumb', href: where, 'aria-label': `${t('b.title')}: ${partName(f.part, f.side)}` }, bodyView({ part: isPlace(f.part) ? f.part : '', side: f.side, still: true, tag: false }), h('span', {}, icon('maximize'), partName(f.part, f.side))),
+        h('dl', { class: 'facts' }, [[t('rs.concern'), c.concern], [t('rs.since'), since || t('rv.empty')], [t('d.bad'), f.bad ? `${f.bad} / 10` : ''], [t('rs.date'), day(c.at)]].filter(([, v]) => v).map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+        signs.length > 0 && h('div', {}, h('p', { class: 'note' }, t('rs.symptoms')), h('ul', { class: 'tags' }, signs.map((x) => h('li', {}, x)))))),
+        a.sources?.length > 0 && h('details', { class: 'card part' }, h('summary', {}, icon('book-open'), t('ans.sources')), h('ul', {}, a.sources.map((x) => h('li', {}, x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.title) : x.title, x.org && `, ${x.org}`, x.quote && h('q', { lang: 'en' }, `${x.quote}…`))))),
+        !demo && h('p', { class: 'badge' }, icon('check'), t('rs.save')), actions, !demo && h('a', { class: 'btn', href: '#/ask' }, icon('mic'), t('ans.follow')),
+        h('p', { class: 'note' }, t('ans.note')), h('a', { class: 'btn neel wide', href: '#/assess/new' }, t(demo ? 'rs.own' : 'home.start'), icon('arrow-right')))));
 }
 
 export function pageResult(id) {

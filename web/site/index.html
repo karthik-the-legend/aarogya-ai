@@ -5,22 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src blob:">
 <title>Aarogya: health answers in your own language</title>
-<meta name="description" content="Check danger signs, find emergency numbers and get health information in eleven languages. No login.">
-<meta name="theme-color" content="#F4F8FB">
-<link rel="icon" href="../icons/icon.svg" type="image/svg+xml">
+<meta name="description" content="Check danger signs, find emergency numbers and get health information. No login.">
+<meta name="theme-color" content="#f5f8fa">
+<link rel="icon" href="../icons/mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="../css/fonts.css">
+<link rel="stylesheet" href="../css/tokens.css">
 <link rel="stylesheet" href="site.css">
-<link rel="preload" href="../data/triage.json" as="fetch" crossorigin><link rel="preload" href="../data/content.json" as="fetch" crossorigin><link rel="preload" href="i18n/en.json" as="fetch" crossorigin><link rel="preload" href="../data/i18n/en.json" as="fetch" crossorigin>
+<link rel="preload" href="../data/triage.json" as="fetch" crossorigin><link rel="preload" href="../data/content.json" as="fetch" crossorigin><link rel="preload" href="i18n/en.json" as="fetch" crossorigin><link rel="preload" href="facts.json" as="fetch" crossorigin><link rel="preload" href="../data/demo.json" as="fetch" crossorigin><link rel="preload" href="../data/i18n/en.json" as="fetch" crossorigin>
 <link rel="modulepreload" href="site.js"><link rel="modulepreload" href="check.js"><link rel="modulepreload" href="../js/triage.js"><link rel="modulepreload" href="../js/store.js">
 <script src="theme.js"></script>
 </head>
 <body>
 <a class="skip" href="#main" data-s="skip">Skip to content</a>
-<div class="frame">
 <header class="bar"><div class="wrap">
   <a class="brand" href="#home" aria-label="Aarogya"><img src="../icons/mark.svg" alt="" width="40" height="40"><span>Aarogya</span></a>
-<nav class="tabs" aria-label="Main"><a href="#home" aria-current=page><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#house"/></svg><span data-s="nav.home">Home</span></a><a href="#check"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#clipboard-list"/></svg><span data-a="nav.check">Check signs</span></a><a href="#aid"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#shield-plus"/></svg><span data-a="nav.aid">First aid</span></a><a href="#problems"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#user-round"/></svg><span data-s="nav.topics">Problems</span></a><a href="#about"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#info"/></svg><span data-a="set.about">About</span></a></nav>
-  <label class="pick"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#languages"/></svg><svg class="icon down" aria-hidden="true"><use href="../icons/sprite.svg#chevron-right"/></svg><select id="lang" aria-label="Language"><option value="en" lang="en">English</option><option value="hi" lang="hi">हिन्दी</option><option value="bn" lang="bn">বাংলা</option><option value="mr" lang="mr">मराठी</option><option value="te" lang="te">తెలుగు</option><option value="ta" lang="ta">தமிழ்</option><option value="gu" lang="gu">ગુજરાતી</option><option value="kn" lang="kn">ಕನ್ನಡ</option><option value="od" lang="or">ଓଡ଼ିଆ</option><option value="ml" lang="ml">മലയാളം</option><option value="pa" lang="pa">ਪੰਜਾਬੀ</option></select></label>
+  <nav class="tabs" aria-label="Main"><a href="#home" aria-current=page><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#house"/></svg><span data-s="nav.home">Home</span></a><a href="#check"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#shield-alert"/></svg><span data-a="nav.check">Check signs</span></a><a href="#aid"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#bandage"/></svg><span data-a="nav.aid">First aid</span></a><a href="#problems"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#stethoscope"/></svg><span data-s="nav.topics">Problems</span></a><a href="#about"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#info"/></svg><span data-a="set.about">About</span></a></nav>
+  <label class="pick"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#languages"/></svg><svg class="icon down" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg><select id="lang" aria-label="Language"><option value="en" lang="en">English</option><option value="hi" lang="hi">हिन्दी</option><option value="bn" lang="bn">বাংলা</option><option value="mr" lang="mr">मराठी</option><option value="te" lang="te">తెలుగు</option><option value="ta" lang="ta">தமிழ்</option><option value="gu" lang="gu">ગુજરાતી</option><option value="kn" lang="kn">ಕನ್ನಡ</option><option value="od" lang="or">ଓଡ଼ିଆ</option><option value="ml" lang="ml">മലയാളം</option><option value="pa" lang="pa">ਪੰਜਾਬੀ</option></select></label>
   <a class="btn main app" href="../" data-s="open">Open the app</a>
   <a class="btn sos" href="#help" id="sos"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#phone"/></svg><span data-a="level.red">Emergency</span></a>
 </div></header>
@@ -41,60 +41,78 @@
 
 <main id="main">
 <section class="page on" id="home">
-  <div class="hero"><div class="wrap">
+  <div class="wrap hero">
     <div class="say">
-      <p class="eye" data-s="trust.2">No login and no ads</p>
-      <h1 tabindex="-1" data-s="hero.title">Health answers in your own language</h1>
-      <p class="lead" data-s="hero.sub">Check danger signs, follow first aid, or ask a question.</p>
-      <div class="row"><a class="btn main" href="#check" data-a="check.title">Check for danger signs</a><a class="btn line-btn" href="../" data-s="topic.ask">Ask in the app</a></div>
-      <p class="proof"><span aria-hidden="true"><i><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#shield-plus"/></svg></i><i><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#book-open"/></svg></i><i><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg></i></span><span data-s="trust.1">Information from WHO, CDC and NIH</span></p>
+      <h1 tabindex="-1" data-s="hero.title">Understand your health in your own language</h1>
+      <p class="lead" data-s="hero.sub">Describe how you feel, explore the human body and understand your next steps.</p>
+      <div class="row"><a class="btn main big" href="../#/assess/new"><span data-s="hero.start">Start a health check</span><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#arrow-right"/></svg></a><a class="btn big" href="../#/body"><span data-s="hero.body">Explore the body</span></a></div>
+      <ul class="proof"><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#lock"/></svg><span data-s="trust.2">No login and no ads</span></li><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#book-open"/></svg><span data-s="trust.1">Information from WHO, CDC and NIH</span></li><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#info"/></svg><span data-s="trust.3">Not a doctor. It does not give a diagnosis.</span></li></ul>
     </div>
-    <div class="collage">
-      <i class="sun" aria-hidden="true"></i>
-      <img src="p-hero.webp" alt="" width="720" height="880">
-      <div class="shot"><img src="home.webp" alt="" width="500" height="1026"></div>
-      <p class="chip navy"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#languages"/></svg><span data-a="set.language">Language</span> <b>11</b></p>
-      <p class="chip yell"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#wifi-off"/></svg><span><b data-a="aid.title">First aid</b><br><span data-a="aid.sub">Works without internet</span></span></p>
-      <a class="chip card" href="#help"><small data-a="level.red">Emergency</small><b>112 · 108</b><span data-s="help.sub">Calls work without internet.</span></a>
-    </div>
-  </div></div>
-
-  <div class="names"><div class="wrap"><p data-s="src">Where the information comes from</p><ul id="names" lang="en"></ul></div></div>
-
-  <div class="wrap block">
-    <div class="split"><div><p class="eye" data-s="home.ask.sub">Tap where it hurts, or pick from a list.</p><h2 data-s="home.ask">Ask about a health problem</h2></div>
-      <a class="btn navy-btn" href="#problems"><span data-s="home.all">See all</span><i><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-right"/></svg></i></a></div>
-    <div class="bento">
-      <a class="b1" href="#problems"><div><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#heart-pulse"/></svg><h3 data-a="topics.title">Common problems</h3><p data-s="topics.sub">Tap the body, or pick from the list.</p><span class="more"><span data-s="home.all">See all</span><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-right"/></svg></span></div><img src="p-nose.webp" alt="" width="720" height="720" loading="lazy"></a>
-      <div class="b2"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#siren"/></svg><h3 data-s="hero.check">Is this an emergency?</h3><p data-s="home.check.sub">Tap the signs you see. Works without internet.</p><ul><li><a href="#check/newborn"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-a="check.newborn">Baby under 2 months</span></a></li><li><a href="#check/child"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-a="check.child">Child under 5 years</span></a></li><li><a href="#check/pregnant"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-a="check.pregnant">Pregnant woman</span></a></li><li><a href="#check/adult"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-a="check.adult">Older child or adult</span></a></li></ul></div>
-      <button class="b3" type="button" id="pick-lang"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#languages"/></svg><b data-a="set.language">Language</b><span class="letters" aria-hidden="true"><i>अ</i><i>অ</i><i>అ</i><i>அ</i><i>અ</i><i>ಅ</i><i>ଅ</i><i>അ</i><i>ਅ</i><i>A</i></span></button>
-      <a class="b4" href="../"><div><h3 data-s="topic.ask">Ask in the app</h3><p data-s="topic.full">For a full answer, ask in the app. This needs internet.</p></div><span class="orb" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#mic"/></svg></span></a>
+    <div class="body" id="body">
+      <div class="stage" id="stage"><img src="p-hero.webp" alt="" width="900" height="1000" fetchpriority="high"><button class="wake btn" id="wake" type="button"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#rotate-ccw"/></svg><span data-s="hero.body">Explore the body</span></button></div>
+      <div class="under"><label class="part"><span data-a="b.list">Choose a part</span><select id="part"></select></label><a class="btn main" id="part-go" href="../#/assess/new" hidden><span data-a="b.check">Check a problem here</span><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#arrow-right"/></svg></a></div>
+      <p class="soft" data-a="b.model">This model shows an adult male body. Your body may look different. It is for learning only and does not show your own body.</p>
     </div>
   </div>
 
-  <div class="mint"><div class="wrap block">
+  <div class="wrap block">
+    <h2 data-s="tools">Health tools</h2>
+    <div class="tools"><a class="tool" href="#check"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#shield-alert"/></svg><h3><span data-a="check.title">Check for danger signs</span></h3><p><span data-s="home.check.sub">Tap the signs you see. Works without internet.</span></p></a><a class="tool" href="#aid"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#bandage"/></svg><h3><span data-a="aid.title">First aid</span></h3><p><span data-a="aid.sub">Works without internet</span></p></a><a class="tool" href="../#/ask"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#mic"/></svg><h3><span data-s="voice.title">Ask by voice</span></h3><p><span data-s="voice.sub">Tap the microphone in the app and say what is wrong. The answer can be read aloud.</span></p></a><a class="tool" href="#problems"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#stethoscope"/></svg><h3><span data-a="topics.title">Common problems</span></h3><p><span data-s="topics.sub">Tap the body, or pick from the list.</span></p></a></div>
+  </div>
+
+  <div class="tone"><div class="wrap block">
+    <h2 data-s="how.title">How Aarogya works</h2>
+    <ol class="ways"><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#shield-alert"/></svg><span data-s="how.1">It first looks for danger signs, on your phone.</span></li><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#languages"/></svg><span data-s="how.2">AI understands your question in your language.</span></li><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#book-open"/></svg><span data-s="how.3">It finds matching pages from trusted health sources.</span></li><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-s="how.4">AI writes the answer and checks it against those pages.</span></li></ol>
+  </div></div>
+
+  <div class="wrap block duo">
+    <div><h2 data-s="langs.title">Speak in the language you think in</h2><p class="lead" data-s="langs.sub">Speak, type or tap in eleven languages.</p>
+      <div class="langs" id="langs"><button type="button" lang="en" data-l="en">English</button><button type="button" lang="hi" data-l="hi">हिन्दी</button><button type="button" lang="bn" data-l="bn">বাংলা</button><button type="button" lang="mr" data-l="mr">मराठी</button><button type="button" lang="te" data-l="te">తెలుగు</button><button type="button" lang="ta" data-l="ta">தமிழ்</button><button type="button" lang="gu" data-l="gu">ગુજરાતી</button><button type="button" lang="kn" data-l="kn">ಕನ್ನಡ</button><button type="button" lang="or" data-l="od">ଓଡ଼ିଆ</button><button type="button" lang="ml" data-l="ml">മലയാളം</button><button type="button" lang="pa" data-l="pa">ਪੰਜਾਬੀ</button></div></div>
+    <figure class="voice"><p class="tagline"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#mic"/></svg><span data-s="voice.eg">Example question</span></p><blockquote data-a="topic.cough.ask">I have a cough and cold. What should I do?</blockquote><div class="reply"><p class="band green"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-a="level.green">You can care for this at home for now</span></p><p id="demo"></p></div><figcaption class="soft"><span data-a="rs.example">This is an example. It is not a real person.</span></figcaption></figure>
+  </div>
+
+  <div class="tone"><div class="wrap block duo flip">
+    <div class="looks"><figure><img src="p-breath.webp" alt="" width="560" height="560" loading="lazy"><figcaption data-a="l.airway">Breathing</figcaption></figure><figure><img src="p-belly.webp" alt="" width="560" height="560" loading="lazy"><figcaption data-a="l.food">Digestion</figcaption></figure><figure><img src="p-heart.webp" alt="" width="560" height="560" loading="lazy"><figcaption data-a="l.heart">Heart</figcaption></figure><figure><img src="p-bone.webp" alt="" width="560" height="560" loading="lazy"><figcaption data-a="l.bone">Bones</figcaption></figure></div>
+    <div><h2 data-s="hero.body">Explore the body</h2><p class="lead" data-a="b.help">Drag to turn. Pinch or use the buttons to zoom. Tap a part to choose it. Left and right mean the person's own left and right.</p><a class="btn main" href="../#/body"><span data-a="b.title">See the body</span><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#arrow-right"/></svg></a></div>
+  </div></div>
+
+  <div class="wrap block">
+    <div class="split"><h2 data-s="home.aid">First aid, step by step</h2><a class="textlink" href="#aid"><span data-s="home.all">See all</span><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#arrow-right"/></svg></a></div>
+    <p class="badge"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#wifi-off"/></svg><span data-a="aid.sub">Works without internet</span></p>
+    <div class="posts" id="quick"></div>
+  </div>
+
+  <div class="wrap block">
+    <div class="split"><h2 data-a="topics.title">Common problems</h2><a class="textlink" href="#problems"><span data-s="home.all">See all</span><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#arrow-right"/></svg></a></div>
+    <div class="tiles" id="home-topics"></div>
+  </div>
+
+  <div class="tone"><div class="wrap block">
     <h2 data-s="why">Why this matters</h2>
     <ul class="facts" id="facts"></ul>
   </div></div>
 
-  <div class="white"><div class="wrap block">
-    <div class="split"><div><p class="eye" data-a="aid.sub">Works without internet</p><h2 data-s="home.aid">First aid, step by step</h2></div>
-      <a class="btn navy-btn" href="#aid"><span data-s="home.all">See all</span><i><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-right"/></svg></i></a></div>
-    <div class="posts" id="quick"></div>
-  </div></div>
-
-  <div class="wrap block">
-    <p class="eye" data-s="trust.3">Not a doctor. It does not give a diagnosis.</p><h2 data-s="how">How it answers</h2>
-    <div class="clinic"><ol class="ways"><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#shield-alert"/></svg><span data-s="how.1">It first looks for danger signs, on your phone.</span></li><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#languages"/></svg><span data-s="how.2">AI understands your question in your language.</span></li><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#book-open"/></svg><span data-s="how.3">It finds matching pages from trusted health sources.</span></li><li><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-s="how.4">AI writes the answer and checks it against those pages.</span></li></ol>
-      <div class="phones"><img src="home.webp" alt="Home screen of the app in Hindi, with the 3D body and a button to start a health check" width="500" height="1026" loading="lazy"><img src="answer.webp" alt="An example health summary in Tamil, with the nose lit up on the 3D body" width="500" height="1026" loading="lazy"><img src="emergency.webp" alt="Emergency screen in Hindi with large buttons to call 112 and 108" width="500" height="1026" loading="lazy"></div></div>
+  <div class="wrap block duo even">
+    <div class="panel"><h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#lock"/></svg><span data-s="priv">Privacy</span></h2><ul class="plain"><li data-s="priv.1">No login, no ads and no tracking.</li><li data-s="priv.2">The danger check runs on your phone. What you write there is not sent.</li><li data-a="set.privacy">Your questions are saved only on this phone. To answer, your words and voice are sent to the AI service and are not kept by Aarogya.</li></ul></div>
+    <div class="panel"><h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#book-open"/></svg><span data-s="src">Where the information comes from</span></h2><ul class="plain" id="names" lang="en"></ul><a class="textlink" href="#about"><span data-a="set.about">About</span><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#arrow-right"/></svg></a></div>
   </div>
 
-  <div class="wrap"><div class="close"><h2 data-s="hero.title">Health answers in your own language</h2><div class="row"><a class="btn yell-btn" href="../" data-s="open">Open the app</a><a class="btn ghost" href="#about" data-a="set.about">About</a></div></div></div>
+  <div class="wrap block narrow">
+    <h2 data-s="faq">Common questions</h2>
+    <details class="fold"><summary><h3 data-s="faq.1">Is Aarogya a doctor?</h3><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><p data-s="not.1">It is not a doctor. It does not diagnose or prescribe.</p><p data-s="not.2">Native speakers and a doctor have not checked the translations yet.</p></div></details>
+    <details class="fold"><summary><h3 data-s="faq.2">Does it work without internet?</h3><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><p data-s="not.3">Full answers need internet and Aarogya's server. First aid, the danger check and the phone numbers do not.</p></div></details>
+    <details class="fold"><summary><h3 data-s="faq.3">What happens to what I say or write?</h3><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><p data-s="priv.2">The danger check runs on your phone. What you write there is not sent.</p><p data-a="set.privacy">Your questions are saved only on this phone. To answer, your words and voice are sent to the AI service and are not kept by Aarogya.</p><p data-s="priv.3">If you share this phone, delete your questions in the app's settings.</p></div></details>
+    <details class="fold"><summary><h3 data-s="faq.4">Does it cost anything or need a login?</h3><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><p data-s="faq.4.a">There is no login and there are no ads.</p></div></details>
+    <details class="fold"><summary><h3 data-s="faq.5">How do I put it on my phone?</h3><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><p data-s="keep.1">Android: open the browser menu and tap Add to Home screen.</p><p data-s="keep.2">iPhone: tap Share, then Add to Home Screen.</p></div></details>
+  </div>
+
+  <div class="wrap"><div class="close"><div><h2 data-s="keep">Keep it on your phone</h2><h3 data-s="offline.title">What works without internet</h3><p data-s="offline.1">The danger check, first aid and the emergency numbers.</p><div class="row"><a class="btn main big" href="../" data-s="open">Open the app</a></div></div>
+    <div class="phones"><img src="home.webp" alt="Home screen of the app in Hindi, with the 3D body and a button to start a health check" width="500" height="1026" loading="lazy"><img src="answer.webp" alt="An example health summary in Tamil" width="500" height="1026" loading="lazy"><img src="emergency.webp" alt="Emergency screen in Hindi with large buttons to call 112 and 108" width="500" height="1026" loading="lazy"></div></div></div>
 </section>
 
 <section class="page" id="check"><div class="wrap narrow">
   <h1 tabindex="-1" data-a="check.title">Check for danger signs</h1>
-  <p class="saved" id="saved" hidden><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-s="saved">Saved on this phone. This check, the numbers and first aid work without internet.</span></p>
+  <p class="badge saved" id="saved" hidden><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#circle-check"/></svg><span data-s="saved">Saved on this phone. This check, the numbers and first aid work without internet.</span></p>
   <div class="panel" id="danger"><noscript>Open the emergency numbers above. The check needs JavaScript.</noscript></div>
 </div></section>
 
@@ -104,24 +122,22 @@
   <div class="wrap" id="topic" hidden></div>
   <div class="wrap" id="topics">
     <h1 tabindex="-1" data-a="topics.title">Common problems</h1><p class="lead" data-s="topics.sub">Tap the body, or pick from the list.</p>
-    <div class="mapped">
-      <div class="stage" id="stage"><div class="glow" aria-hidden="true"></div><div class="body" aria-hidden="true"></div></div>
-      <div class="tiles list" id="topic-list"></div>
-    </div>
+    <div class="mapped"><div class="map"><div id="map"><img src="../img/flat.webp" alt="" width="480" height="960" loading="lazy"></div></div><div class="tiles list" id="topic-list"></div></div>
   </div>
 </section>
 
 <section class="page" id="about"><div class="wrap narrow">
   <h1 tabindex="-1" data-a="set.about">About</h1><p class="lead" data-s="about.sub">How Aarogya works, where its information comes from, and what it cannot do.</p>
-<details class="fold" open><summary><h2 data-s="how">How it answers</h2></summary><div><ol class="do"><li data-s="how.1">It first looks for danger signs, on your phone.</li><li data-s="how.2">AI understands your question in your language.</li><li data-s="how.3">It finds matching pages from trusted health sources.</li><li data-s="how.4">AI writes the answer and checks it against those pages.</li></ol></div></details>
-<details class="fold"><summary><h2 data-s="src">Where the information comes from</h2></summary><div><ul class="rows" id="sources"></ul></div></details>
-<details class="fold"><summary><h2 data-s="not">What it cannot do</h2></summary><div><ul class="plain"><li data-s="not.1">It is not a doctor. It does not diagnose or prescribe.</li><li data-s="not.2">Native speakers and a doctor have not checked the translations yet.</li><li data-s="not.3">Full answers need internet and Aarogya's server. First aid, the danger check and the phone numbers do not.</li></ul></div></details>
-<details class="fold"><summary><h2 data-s="priv">Privacy</h2></summary><div><ul class="plain"><li data-s="priv.1">No login, no ads and no tracking.</li><li data-s="priv.2">The danger check runs on your phone. What you write there is not sent.</li><li data-a="set.privacy"></li><li data-s="priv.3">If you share this phone, delete your questions in the app's settings.</li></ul></div></details>
-<details class="fold"><summary><h2 data-s="keep">Keep it on your phone</h2></summary><div><ul class="plain"><li data-s="keep.1">Android: open the browser menu and tap Add to Home screen.</li><li data-s="keep.2">iPhone: tap Share, then Add to Home Screen.</li></ul><div class="row"><a class="btn main" href="../" data-s="open">Open the app</a><a class="btn" id="apk" href="../Aarogya.apk" download hidden data-s="keep.apk">Download for Android</a></div></div></details>
+<details class="fold" open><summary><h2 data-s="how">How it answers</h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><ol class="do"><li data-s="how.1">It first looks for danger signs, on your phone.</li><li data-s="how.2">AI understands your question in your language.</li><li data-s="how.3">It finds matching pages from trusted health sources.</li><li data-s="how.4">AI writes the answer and checks it against those pages.</li></ol></div></details>
+<details class="fold"><summary><h2 data-s="src">Where the information comes from</h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><ul class="rows" id="sources"></ul></div></details>
+<details class="fold"><summary><h2 data-s="not">What it cannot do</h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><ul class="plain"><li data-s="not.1">It is not a doctor. It does not diagnose or prescribe.</li><li data-s="not.2">Native speakers and a doctor have not checked the translations yet.</li><li data-s="not.3">Full answers need internet and Aarogya's server. First aid, the danger check and the phone numbers do not.</li></ul></div></details>
+<details class="fold"><summary><h2 data-s="offline.title">What works without internet</h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><p data-s="offline.1">The danger check, first aid and the emergency numbers.</p></div></details>
+<details class="fold"><summary><h2 data-s="priv">Privacy</h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><ul class="plain"><li data-s="priv.1">No login, no ads and no tracking.</li><li data-s="priv.2">The danger check runs on your phone. What you write there is not sent.</li><li data-a="set.privacy">Your questions are saved only on this phone. To answer, your words and voice are sent to the AI service and are not kept by Aarogya.</li><li data-s="priv.3">If you share this phone, delete your questions in the app's settings.</li></ul></div></details>
+<details class="fold"><summary><h2 data-s="keep">Keep it on your phone</h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><ul class="plain"><li data-s="keep.1">Android: open the browser menu and tap Add to Home screen.</li><li data-s="keep.2">iPhone: tap Share, then Add to Home Screen.</li></ul><div class="row"><a class="btn main" href="../" data-s="open">Open the app</a><a class="btn" id="apk" href="../Aarogya.apk" download hidden data-s="keep.apk">Download for Android</a></div></div></details>
+<details class="fold"><summary><h2 data-s="lic">Open-source parts</h2><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#chevron-down"/></svg></summary><div><p data-a="set.credit">3D body: BodyParts3D, © The Database Center for Life Science, CC Attribution 4.0 International. It shows an adult male body.</p><ul class="plain" lang="en"><li>three.js: MIT License</li><li>Lucide icons: ISC License</li><li>Plus Jakarta Sans, Inter, Noto Sans: SIL Open Font License 1.1</li></ul></div></details>
 </div></section>
 </main>
-<footer><div class="wrap"><a href="../" data-s="open">Open the app</a><a href="https://github.com/karthik-the-legend/aarogya-ai/issues" data-s="report">Report a problem</a><a href="https://github.com/karthik-the-legend/aarogya-ai" data-s="code">Source code</a><button class="btn dark" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#moon"/></svg><span data-s="dark">Dark colours</span></button><p class="credit" data-a="set.credit">3D body: BodyParts3D, © The Database Center for Life Science, CC Attribution 4.0 International. It shows an adult male body.</p></div></footer>
-</div>
+<footer><div class="wrap"><a class="brand" href="#home"><img src="../icons/mark.svg" alt="" width="32" height="32"><span>Aarogya</span></a><p data-s="trust.3">Not a doctor. It does not give a diagnosis.</p><div class="links"><a href="../" data-s="open">Open the app</a><a href="#about" data-a="set.about">About</a><a href="https://github.com/karthik-the-legend/aarogya-ai/issues" data-s="report">Report a problem</a><a href="https://github.com/karthik-the-legend/aarogya-ai" data-s="code">Source code</a></div><button class="btn dark" type="button" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="../icons/sprite.svg#moon"/></svg><span data-s="dark">Dark colours</span></button><p class="credit" data-a="set.credit">3D body: BodyParts3D, © The Database Center for Life Science, CC Attribution 4.0 International. It shows an adult male body.</p></div></footer>
 <script type="module" src="site.js"></script>
 </body>
 </html>

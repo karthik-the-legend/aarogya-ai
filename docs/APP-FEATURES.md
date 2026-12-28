@@ -1,14 +1,12 @@
 # Aarogya: features and UI
 
-Version 4.1.1 (27 December 2026). Health information by voice, text or touch, in 11 languages.
+Version 5.0.0 (28 December 2026). Health information by voice, text or touch, in 11 languages.
 
 **Aarogya gives general information. It does not diagnose and does not prescribe.**
 
-![Phone screens in English, Hindi and Tamil](screenshots/v4/app-phone.png)
+![Phone screens in English, Tamil and Malayalam](screenshots/v5/app-phone.jpg)
 
-![The app on a computer](screenshots/v4/app-desktop.png)
-
-![The website](screenshots/v4/website.png)
+![The website](screenshots/v5/website.jpg)
 
 ## 1. What is included
 
@@ -23,7 +21,7 @@ Version 4.1.1 (27 December 2026). Health information by voice, text or touch, in
 | Prescriptions | Keeps photos or PDFs of a doctor's prescription on the phone |
 | Health history | Past health checks, reports and questions |
 | Doctors and hospitals | Links to eSanjeevani and to the phone's map |
-| Profile | Personal details, language, voice, text size and deleting data |
+| Profile | Family members, language, voice, text size, light or dark colours, privacy, sources and licences |
 
 **Languages:** Kannada, Telugu, Tamil, Hindi, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia and English.
 
@@ -54,10 +52,11 @@ An unfinished check is saved on the phone, and Home offers to continue it.
 
 - Made from **BodyParts3D**, a published anatomy set. Nothing inside was invented.
 - Skin, bones, brain, eyes, nose passages, mouth, airways, heart, stomach, bowel, kidneys and bladder.
-- Turn, front or back, zoom in or out, whole body, outside or inside.
+- Turn, zoom, front, back and side views, reset and full screen.
+- **Look inside:** outside, bones, breathing, digestion, heart, brain, kidneys and bladder. Muscles, lungs, liver and spleen are not offered, because the source has no complete surface for them.
 - 20 body parts can be chosen by touch or from a list; paired parts as left or right.
 - The part glows and the view moves to it: a cold lights up the nose and nasal passages.
-- If a phone cannot draw 3D, the list still works.
+- If a phone cannot draw 3D, a flat picture with the same parts and the searchable list are shown.
 
 ## 5. Safety
 
@@ -83,7 +82,7 @@ These work after the app has been opened once: emergency buttons, danger signs, 
 
 | Group | Screens |
 |---|---|
-| First opening | Splash, language choice, three introduction screens |
+| First opening | Splash, language choice with Continue, three introduction screens |
 | Main | Home, Ask, Health check, First aid, Profile |
 | Health check | 14 question cards, extra questions, progress screen, summary, example |
 | Emergency | Full-screen alert, list of helpline numbers |
@@ -93,25 +92,26 @@ These work after the app has been opened once: emergency buttons, danger signs, 
 
 ## 9. UI design
 
-**Style:** bright and clean, with white and mint rounded cards on a very light blue background, navy headings and a yellow circle behind the 3D body.
+**Style:** calm and clear. White cards on a very light blue-grey, dark blue headings, one teal for actions, and a pearl-coloured 3D body that breathes slowly. There is a full dark version.
 
-| Use | Colour |
-|---|---|
-| Background | Light blue `#F4F8FB` |
-| Cards | White `#FFFFFF` |
-| Buttons and chosen items | Teal `#0A786C` |
-| Text | Navy `#18213D` |
-| Decoration | Yellow `#F9D057`, mint `#DCF1EE` |
-| Emergency only | Red `#C3272F` |
-| See a doctor soon | Amber `#FFF0CC` |
-| Home care for now | Green `#DEF4E7` |
+All values are in one file, `web/css/tokens.css`, used by the app and the website.
+
+| Use | Light | Dark |
+|---|---|---|
+| Background | `#F5F8FA` | `#091524` |
+| Cards | `#FFFFFF` | `#132438` |
+| Buttons and chosen items | `#00796F` | `#5EE4C3` |
+| Headings | `#10233C` | `#F3F8FC` |
+| Text | `#263B50` | `#DCE7EF` |
+| Emergency only | `#C92336` | `#FF7585` |
+| See a doctor soon | `#A65300` | `#FFC270` |
+| Home care for now | `#17663F` | `#8CE0B1` |
 
 - Red, amber and green show urgency and always come with an icon and words.
-- **Font:** Anek, which covers all the scripts. **Icons:** Lucide.
-- **Phone:** five tabs at the bottom. The bar is hidden during a health check so the person can focus.
-- **Computer:** tabs at the top, with the 3D body beside the summary.
+- **Fonts:** Plus Jakarta Sans for headings, Inter for text, Noto Sans for Indian scripts. **Icons:** Lucide.
+- **Phone:** five tabs at the bottom, hidden during a health check. **Computer:** the tabs move to the left side.
 - Buttons are at least 48 px high and emergency call buttons at least 64 px.
-- Three text sizes. Every health check question can be read aloud.
+- Text sizes up to 180%. Every health check question can be read aloud.
 - Gentle movement only. None on the emergency screen, and less when the phone asks for reduced motion.
 
 ## 10. Built with

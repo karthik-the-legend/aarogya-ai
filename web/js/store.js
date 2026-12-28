@@ -1,6 +1,6 @@
 // All personal data stays in this browser's storage.
 const KEY = 'aarogya.v3';
-const EMPTY = { lang: '', voice: true, size: '1', server: '', slow: false, people: {}, past: [], city: '', seen: false, draft: null, checks: [] };
+const EMPTY = { lang: '', voice: true, size: '1', server: '', slow: false, people: {}, past: [], city: '', seen: false, draft: null, checks: [], theme: '' };
 
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* first run or blocked storage */ }

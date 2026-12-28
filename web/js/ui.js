@@ -1,9 +1,9 @@
 // Pieces every page uses: words, languages, buttons, lists, first aid, calling for help.
 import { h, icon, toast } from './dom.js';
-import { listen } from './api.js';
+import { isNative, listen } from './api.js';
 import { state } from './store.js';
 import { compile } from './triage.js';
-import { read, record, silence } from './voice.js';
+import { pause, read, record, silence } from './voice.js';
 
 export const LANGS = [
   ['hi', 'हिन्दी', 'Hindi'], ['bn', 'বাংলা', 'Bengali'], ['mr', 'मराठी', 'Marathi'], ['te', 'తెలుగు', 'Telugu'],
@@ -30,12 +30,15 @@ export const telHref = (n) => `tel:${n}`;
 export const pretty = (n) => (n === '1800116117' ? '1800 116 117' : n);
 export const callButton = (n = '108') => h('a', { class: 'btn call', href: telHref(n) }, icon('phone'), t('call', { n }));
 
+/** Listen and Stop, with Pause beside it while something is being read. */
 export function listenButton(text, lang = state.lang) {
-  const label = h('span', {}, t('ans.listen'));
+  const label = h('span', {}, t('ans.listen')), word = h('span', {}, t('ans.pause'));
   const button = h('button', { class: 'btn gold', type: 'button' }, icon('volume-2'), label);
+  const hold = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => face(pause()) }, icon('pause'), word);
+  const face = (held) => { word.textContent = t(held ? 'ans.resume' : 'ans.pause'); hold.firstChild.replaceWith(icon(held ? 'play' : 'pause')); };
   let playing = false;
   const set = (on) => {
-    playing = on;
+    playing = on; hold.hidden = !on; face(false);
     label.textContent = t(on ? 'ans.stop' : 'ans.listen');
     button.firstChild.replaceWith(icon(on ? 'square' : 'volume-2'));
   };
@@ -46,7 +49,7 @@ export function listenButton(text, lang = state.lang) {
   };
   button.onclick = () => (playing ? silence() : start());
   button.start = start;
-  return button;
+  return h('span', { class: 'audio' }, button, hold);
 }
 
 export const list = (cls, name, items) => h('ul', { class: `items ${cls}` }, items.map((x) => h('li', {}, icon(name), h('span', {}, x))));
@@ -58,8 +61,8 @@ export function guideBody(id, heading = 'h3') {
   const g = guide(id);
   return [
     h('ol', { class: 'steps' }, lines(id, 'do').map((x, i) => h('li', {}, h('b', {}, i + 1), h('span', {}, x)))),
-    h('section', {}, h(heading, {}, t('aid.dont')), list('stop', 'ban', lines(id, 'dont'))),
-    h('p', { class: 'note' }, `${t('ans.sources')}: `, h('a', { href: g.url, target: '_blank', rel: 'noopener' }, g.source)),
+    h('section', { class: 'donts' }, h(heading, {}, icon('ban'), t('aid.dont')), list('stop', 'x', lines(id, 'dont'))),
+    h('p', { class: 'note source' }, icon('book-open'), h('span', {}, `${t('ans.sources')}: `, h('a', { href: g.url, target: '_blank', rel: 'noopener' }, g.source))),
   ];
 }
 export const guideText = (id) => [t(`g.${id}.title`), ...lines(id, 'do'), `${t('aid.dont')}:`, ...lines(id, 'dont')].join('\n');
@@ -73,8 +76,8 @@ export function openCalls() {
     h('div', { class: 'two' }, callButton('112'), callButton('108')),
     h('a', { class: 'btn wide', href: near('hospital'), target: '_blank', rel: 'noopener' }, icon('map-pin'), t('call.hospital')),
     content.calls.map((c) => h('a', { class: 'num', href: telHref(c.number) }, icon(c.icon), h('span', {}, t(`call.${c.id}`)), h('b', {}, pretty(c.number)))),
-    h('p', { class: 'note' }, t('call.note'))));
-  dialog.addEventListener('close', () => dialog.remove());
+    h('p', { class: 'note' }, t('call.note')), listenButton([t('call.title'), ...content.calls.map((c) => `${t(`call.${c.id}`)}: ${c.number}`), t('call.note')].join('.\n'))));
+  dialog.addEventListener('close', () => { silence(); dialog.remove(); });
   dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
   document.body.append(dialog);
   dialog.showModal();
@@ -90,15 +93,17 @@ export function openNote({ patient, about, items, level, at, extra = [] }) {
   const when = new Date(at || Date.now()).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
   const warning = 'Entered by the patient or family in the Aarogya app. Translated by a computer. Not a diagnosis.';
   const text = [`Patient: ${facts}`, when, ...items.map((x) => `- ${x.en || x.own}`), ...extra.map(([k, v]) => `${k}: ${v}`), `Advice shown: ${LEVELS[level]}`, warning].join('\n');
-  const dialog = h('dialog', { 'aria-labelledby': 'note-title' }, h('div', { class: 'sheet' },
+  const dialog = h('dialog', { 'aria-labelledby': 'note-title' }, h('div', { class: 'sheet noted' },
     h('header', {}, h('h2', { id: 'note-title' }, t('doc.title')),
       h('button', { class: 'round', type: 'button', 'aria-label': t('close'), onclick: () => dialog.close() }, icon('x'))),
     h('p', { class: 'note' }, t('doc.sub')),
-    h('div', { class: 'paper', lang: 'en' }, h('p', { class: 'note' }, when), h('dl', {}, h('dt', {}, 'Patient'), h('dd', {}, facts),
-      h('dt', {}, 'Problem'), items.map((x) => h('dd', {}, h('b', {}, x.en || x.own), x.en && x.lang !== 'en' && h('small', {}, `${NAMES[x.lang]}: `, h('span', { lang: x.lang === 'od' ? 'or' : x.lang }, x.own)))),
-      extra.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]),
-      h('dt', {}, 'Advice shown'), h('dd', {}, LEVELS[level])), h('p', { class: 'note' }, warning)),
-    h('button', { class: 'btn wide', type: 'button', onclick: () => sendText(text) }, icon('share-2'), t('ans.share'))));
+    h('div', { class: 'paper', lang: 'en' }, h('header', {}, h('img', { src: 'icons/mark.svg', alt: '' }), h('b', {}, 'Aarogya health note'), h('span', {}, when)),
+      h('h3', {}, 'Reported by the patient or family'), h('dl', {}, h('dt', {}, 'Patient'), h('dd', {}, facts),
+        h('dt', {}, 'Problem'), items.map((x) => h('dd', {}, h('b', {}, x.en || x.own), x.en && x.lang !== 'en' && h('small', {}, `${NAMES[x.lang]}: `, h('span', { lang: x.lang === 'od' ? 'or' : x.lang }, x.own)))),
+        extra.map(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
+      h('h3', {}, 'Shown by the app, not by a doctor'), h('dl', {}, h('dt', {}, 'Advice shown'), h('dd', {}, LEVELS[level])), h('p', { class: 'note' }, warning)),
+    h('button', { class: 'btn wide', type: 'button', onclick: () => sendText(text) }, icon('share-2'), t('ans.share')),
+    !isNative && h('button', { class: 'btn wide', type: 'button', onclick: () => print() }, icon('file-text'), t('doc.print'))));
   dialog.addEventListener('close', () => dialog.remove());
   dialog.addEventListener('click', (e) => e.target === dialog && dialog.close());
   document.body.append(dialog);
@@ -115,7 +120,7 @@ export const newId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 
 export function languages(onpick) {
   return h('div', { class: 'langs' }, LANGS.map(([code, own, name]) => h('button', {
     class: 'lang', type: 'button', lang: code === 'od' ? 'or' : code, 'aria-pressed': String(state.lang === code), onclick: () => onpick(code),
-  }, own, code !== 'en' && h('small', { lang: 'en' }, name))));
+  }, h('span', {}, own, code !== 'en' && h('small', { lang: 'en' }, name)), icon('check'))));
 }
 
 export async function load() {
@@ -141,7 +146,7 @@ export const day = (at) => new Date(at).toLocaleDateString(`${state.lang === 'od
 export const near = (what) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${what} ${state.city ? `in ${state.city}` : 'near me'}`)}`;
 export const outside = (cls, href, name, text, sub) => h('a', { class: cls, href, target: '_blank', rel: 'noopener' }, icon(name), h('span', {}, text, sub && h('small', {}, sub)), icon('external-link'));
 export const page = (...children) => h('div', { class: 'page' }, children);
-export const backTo = (path) => h('a', { class: 'back', href: `#/${path}` }, icon('chevron-left'), t('back'));
+export const backTo = (path, name = { home: 'nav.home', records: 'home.records', rx: 'home.rx' }[path] || 'back') => h('a', { class: 'back', href: `#/${path}` }, icon('chevron-left'), t(name));
 /** A small button that reads something aloud. */
 export function speaker(text) {
   let on = false;
@@ -160,19 +165,25 @@ export async function dictate(done) {
   if (!navigator.onLine) { toast(t('err.offline')); return; }
   const big = h('button', { class: 'big', type: 'button', 'aria-label': t('mic.stop') }, icon('square'));
   const title = h('h2', {}, t('mic.listening'));
-  const tip = h('p', {}, t('mic.stop'));
+  const tip = h('p', {}, t('mic.stop')), wave = h('div', { class: 'wave', 'aria-hidden': 'true' }, Array.from({ length: 27 }, () => h('i', {})));
+  const heard = new Array(27).fill(0);
   let session;
   try {
-    session = await record((level) => big.style.setProperty('--level', (1 + Math.min(level * 6, 0.9)).toFixed(2)));
+    let n = 0;
+    session = await record((level) => { // the bars are the real loudness of the voice, newest on the right
+      big.style.setProperty('--level', (1 + Math.min(level * 4, 0.45)).toFixed(2));
+      if ((n += 1) % 4) return;
+      heard.push(Math.min(1, level * 7)); heard.shift(); [...wave.children].forEach((b, i) => b.style.setProperty('--h', heard[i].toFixed(2)));
+    });
   } catch { toast(t('mic.denied')); return; }
   const cancel = h('button', { class: 'plain', type: 'button', onclick: () => session.cancel() }, t('mic.cancel'));
-  const view = h('div', { class: 'listen', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('mic.listening') }, title, big, tip, cancel);
+  const view = h('div', { class: 'listen', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('mic.listening') }, h('p', { class: 'lang-now' }, icon('languages'), LANGS.find(([c]) => c === state.lang)?.[1]), title, big, wave, tip, cancel);
   big.onclick = session.stop;
   document.body.append(view);
   big.focus();
   const blob = await session.done;
   if (!blob) { view.remove(); if (!session.wasCancelled()) toast(t('mic.nothing')); return; }
-  title.textContent = t('mic.writing'); tip.remove(); cancel.remove(); big.disabled = true;
+  title.textContent = t('mic.writing'); tip.remove(); wave.remove(); cancel.remove(); big.disabled = true; view.classList.add('writing');
   big.replaceChildren(icon('mic')); big.style.removeProperty('--level');
   try {
     const { text } = await listen(blob, state.lang);

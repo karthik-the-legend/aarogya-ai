@@ -1,10 +1,10 @@
 // Keeps the website's emergency numbers, danger check and first aid available
 // without internet, in every language. Network first, so corrections arrive.
-const CACHE = 'site-5';
+const CACHE = 'site-6';
 const LANGS = ['en', 'hi', 'bn', 'mr', 'te', 'ta', 'gu', 'kn', 'od', 'ml', 'pa'];
 const FILES = [
-  './', 'site.css', 'site.js', 'check.js', 'theme.js', 'facts.json', 'body-small.webp', '../css/fonts.css', '../js/triage.js', '../js/store.js', '../js/voice.js', '../js/api.js', '../js/config.js',
-  '../data/triage.json', '../data/content.json', '../icons/icon.svg', '../icons/mark.svg', 'p-hero.webp', 'home.webp', '../icons/sprite.svg', '../fonts/anek-latin.woff2',
+  './', 'site.css', 'site.js', 'check.js', 'theme.js', 'facts.json', '../css/fonts.css', '../css/tokens.css', '../data/demo.json', '../js/triage.js', '../js/store.js', '../js/voice.js', '../js/api.js', '../js/config.js',
+  '../data/triage.json', '../data/content.json', '../icons/icon.svg', '../icons/mark.svg', 'p-hero.webp', '../img/flat.webp', '../icons/sprite.svg', '../fonts/plus-jakarta-sans.woff2', '../fonts/inter.woff2', '../fonts/name-devanagari.woff2', '../fonts/name-bengali.woff2', '../fonts/name-telugu.woff2', '../fonts/name-tamil.woff2', '../fonts/name-gujarati.woff2', '../fonts/name-kannada.woff2', '../fonts/name-oriya.woff2', '../fonts/name-malayalam.woff2', '../fonts/name-gurmukhi.woff2',
   ...LANGS.flatMap((l) => [`i18n/${l}.json`, `../data/i18n/${l}.json`]),
 ];
 

@@ -14,7 +14,7 @@ pinned: false
 
 Ask a health question by speaking or typing in Hindi, Bengali, Marathi, Telugu, Tamil, Gujarati, Kannada, Odia, Malayalam, Punjabi or English. Aarogya answers aloud, in the same language, from trusted health sources.
 
-![The app: home in English and Hindi, an example summary in Tamil, and the emergency screen in Hindi](docs/screenshots/v4/app-phone.png)
+![The app: home in English, Tamil and Malayalam, the 3D body and an example summary](docs/screenshots/v5/app-phone.jpg)
 
 ## What it does
 
@@ -76,7 +76,7 @@ Questions are not stored on the server. Past questions stay on the phone.
 
 - MedlinePlus health topics (US National Library of Medicine, public domain) and WHO fact sheets (CC BY-NC-SA 3.0 IGO, **non-commercial**), plus the CDC, NIH and WHO documents in `data/`.
 - 3D body: BodyParts3D, © The Database Center for Life Science, licensed under [CC Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Made smaller and joined by `tools/anatomy.py`; the shorts were added. Drawn with three.js (MIT).
-- Font: Anek, SIL Open Font License. Icons: Lucide, ISC.
+- Fonts: Plus Jakarta Sans, Inter and Noto Sans, SIL Open Font License 1.1. Icons: Lucide, ISC. Full list: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
