@@ -37,7 +37,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("aarogya")
 
-VERSION = "4.1.0"
+VERSION = "4.1.1"
 MAX_AUDIO = 6 * 1024 * 1024
 PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "40"))
 

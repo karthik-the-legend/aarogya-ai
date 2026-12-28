@@ -1,6 +1,6 @@
 # Aarogya: features and UI
 
-Version 4.1.0 (27 December 2026). Health information by voice, text or touch, in 11 languages.
+Version 4.1.1 (27 December 2026). Health information by voice, text or touch, in 11 languages.
 
 **Aarogya gives general information. It does not diagnose and does not prescribe.**
 

@@ -1,6 +1,6 @@
 // Keeps the website's emergency numbers, danger check and first aid available
 // without internet, in every language. Network first, so corrections arrive.
-const CACHE = 'site-4';
+const CACHE = 'site-5';
 const LANGS = ['en', 'hi', 'bn', 'mr', 'te', 'ta', 'gu', 'kn', 'od', 'ml', 'pa'];
 const FILES = [
   './', 'site.css', 'site.js', 'check.js', 'theme.js', 'facts.json', 'body-small.webp', '../css/fonts.css', '../js/triage.js', '../js/store.js', '../js/voice.js', '../js/api.js', '../js/config.js',
