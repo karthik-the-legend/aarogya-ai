@@ -3,7 +3,7 @@
 import { ask, followUp } from './api.js';
 import { bodyView, partList, partName, searchBox } from './bodyview.js';
 import { h, icon, toast } from './dom.js';
-import { addReport, filePick, files, rxCard } from './records.js';
+import { addReport, filePick, files, rxCard, sure } from './records.js';
 import { isPlace } from './regions.js';
 import { person, save, state } from './store.js';
 import { classify, offlineGuide } from './triage.js';
@@ -33,6 +33,7 @@ const blank = (part = '', side = '') => ({ id: newId(), card: 'who', who: 'me', 
   ...((p) => ({ name: p.name || '', age: p.age, sex: p.sex || '', pregnant: p.pregnant, conditions: p.conditions, medicines: p.medicines || '', allergy: p.allergy || '', surgery: p.surgery || '', family: p.family || '', tobacco: Boolean(p.tobacco), alcohol: Boolean(p.alcohol) }))(person('me')) });
 let d; // the health check being filled in
 let asking = null; // the request for follow-up questions, while it runs
+let soon = 0; // a change that is about to be saved
 
 const years = () => {
   if (d.dob) { const b = new Date(d.dob), n = new Date(); return Math.max(0, (n - b) / 31557600000); }
@@ -74,7 +75,7 @@ const flip = (all, v) => (all.includes(v) ? all.filter((x) => x !== v) : [...all
 const field = (label, key, props = {}, sub) => h('label', { class: 'field stack' }, label, sub && h('small', {}, sub), h('input', { class: 'text', maxlength: 200, autocomplete: 'off', value: String(d[key] ?? ''), oninput: (e) => { d[key] = e.target.value; }, ...props }));
 const voice = (label, key, props = {}) => {
   const box = h('textarea', { class: 'text', rows: 2, maxlength: 280, 'aria-label': label, value: d[key], oninput: () => { d[key] = box.value; }, ...props });
-  return h('div', { class: 'voice' }, box, h('button', { class: 'round', type: 'button', 'aria-label': `${t('home.speak')}: ${label}`, onclick: () => dictate((text) => { box.value = [box.value.trim(), text].filter(Boolean).join(' ').slice(0, 600); d[key] = box.value; }) }, icon('mic')));
+  return h('div', { class: 'voice' }, box, h('button', { class: 'round', type: 'button', 'aria-label': `${t('home.speak')}: ${label}`, onclick: () => dictate((text) => { box.value = [box.value.trim(), text].filter(Boolean).join(' ').slice(0, box.maxLength); d[key] = box.value; keep(); }) }, icon('mic')));
 };
 const yesNo = [['yes', 'say.yes', 'check'], ['no', 'say.no', 'x'], ['unsure', 'say.unsure', 'circle-question-mark']];
 const say = (options) => options.map(([v, k, pic]) => [v, t(k), pic]);
@@ -140,9 +141,9 @@ const CARDS = {
     field(t('d.start.date'), 'date', { type: 'date', max: new Date().toISOString().slice(0, 10), oninput: (e) => { d.date = e.target.value; d.start = ''; } })] },
   trend: { step: 4, title: () => t('d.trend'), draw: () => pick(t('d.trend'), say([['better', 'd.trend.better', 'trending-down'], ['same', 'd.trend.same', 'minus'], ['worse', 'd.trend.worse', 'trending-up'], ['unsure', 'say.unsure', 'circle-question-mark']]), () => d.trend, (v) => { d.trend = v; next(); }, 'rows') },
   bad: { step: 4, title: () => t('d.bad'), draw() {
-    const now = h('p', { class: 'score', role: 'status' }), sync = () => { now.replaceChildren(h('b', {}, d.bad ? String(d.bad) : '–'), ' / 10'); };
+    const now = h('p', { class: 'score', role: 'status' }), sync = () => { now.replaceChildren(...(d.bad ? [h('b', {}, String(d.bad)), ' / 10'] : [])); };
     sync();
-    return [now, pick(t('d.bad'), Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), () => d.bad, (v) => { d.bad = v; sync(); }, 'ten'), h('p', { class: 'ends' }, h('span', {}, `1 = ${t('d.bad.1')}`), h('span', {}, `10 = ${t('d.bad.10')}`))];
+    return [pick(t('d.bad'), Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]), () => d.bad, (v) => { d.bad = v; sync(); }, 'ten'), h('p', { class: 'ends' }, h('span', {}, `1 = ${t('d.bad.1')}`), h('span', {}, `10 = ${t('d.bad.10')}`)), now];
   } },
   pattern: { step: 4, when: () => d.part !== 'skin', title: () => t('d.pattern'), draw: () => pick(t('d.pattern'), say([['all', 'd.pattern.all', 'p-all'], ['some', 'd.pattern.some', 'p-some'], ['unsure', 'say.unsure', 'circle-question-mark']]), () => d.pattern, (v) => { d.pattern = v; next(); }, 'rows') },
   better: { step: 4, title: () => t('d.better'), sub: () => t('as.optional'), draw: () => voice(t('d.better'), 'better', { rows: 3 }), ok: () => (safeWords(d.better, next) ? '' : false) },
@@ -153,7 +154,7 @@ const CARDS = {
   }, ok: () => (safeWords(d.takenWhat, next) ? '' : false) },
 
   follow: { step: 4, when: () => Boolean(asking) || d.plan?.questions?.length > 0, title: () => t('f.title'), draw() {
-    if (asking) { asking.then(redraw); return h('div', { class: 'wait' }, h('i', { class: 'spin' }), t('f.wait')); }
+    if (asking) { asking.then(() => { if (d?.card !== 'follow' || asking) return; if (!CARDS.follow.when()) skip(); redraw(); }); return h('div', { class: 'wait' }, h('i', { class: 'spin' }), t('f.wait')); }
     return (d.plan?.questions || []).map((x, i) => {
       // A question about a danger sign gets plain yes and no, and "yes" opens the emergency screen.
       const danger = classify(rules, x.q), risky = danger.level === 'red';
@@ -211,8 +212,19 @@ function plan() {
 /* Moving between cards */
 
 const deck = () => Object.keys(CARDS).filter((k) => !CARDS[k].when || CARDS[k].when());
-const keep = () => save({ draft: d });
-function step(by) { const all = deck(), at = all.indexOf(d.card); d.card = all[Math.min(all.length - 1, Math.max(0, at + by))]; keep(); redraw(); }
+const keep = () => { clearTimeout(soon); soon = 0; if (d) save({ draft: d }); };
+/** Saves a moment after each change, so closing the app in the middle of a card loses nothing. */
+const keepSoon = () => { clearTimeout(soon); soon = setTimeout(keep, 250); };
+addEventListener('pagehide', () => soon && keep());
+/** After "delete everything": nothing typed here stays in memory. */
+export function forget() { clearTimeout(soon); soon = 0; d = null; asking = null; }
+/** The follow-up questions did not come: go on without them. */
+function skip() { d.card = d.back ? 'review' : 'health'; d.back = null; keep(); }
+function step(by) {
+  const keys = Object.keys(CARDS), all = deck(); let at = keys.indexOf(d.card);
+  do at += by; while (keys[at] && !all.includes(keys[at]));
+  d.card = keys[at] || d.card; keep(); redraw();
+}
 function next() {
   const wrong = CARDS[d.card].ok?.();
   if (wrong === false) return;
@@ -224,7 +236,7 @@ function next() {
   if (d.card === 'who' && group() !== d.back.group) { d.back.group = group(); d.card = 'signs'; } else if (d.card === 'problem' && concern() !== d.back.text) { d.back.text = concern(); d.card = 'where'; } else if (d.card === 'where' && !d.symptoms.length) d.card = 'symptoms'; else if (d.card === 'symptoms' && (asking || d.plan?.questions?.some((_, i) => !d.answers[i]))) d.card = 'follow'; else { d.card = 'review'; d.back = null; }
   keep(); redraw();
 }
-function redraw() { const old = document.getElementById('assess'); if (old) { old.replaceWith(draw()); scrollTo(0, 0); document.getElementById('ask-title')?.focus({ preventScroll: true }); } }
+function redraw() { const old = document.getElementById('assess'); if (d) keepSoon(); if (old) { old.replaceWith(draw()); scrollTo(0, 0); document.getElementById('ask-title')?.focus({ preventScroll: true }); } }
 
 /** Six real sections. The one being filled in shows how much of it is done. */
 function sections(step) {
@@ -235,7 +247,7 @@ function draw() {
   const c = CARDS[d.card], title = c.title(), inside = c.draw();
   const box = h('div', { class: 'card-in' }, inside);
   const words = () => [title, c.sub?.(), ...[...box.querySelectorAll('.ask, .hint, .pick, .sign, .field, dt, dd')].map((x) => (x.firstChild?.nodeType === 3 ? x.firstChild.data : x.textContent))].filter(Boolean).join('.\n').slice(0, 3000);
-  return h('div', { class: 'page flow', id: 'assess', 'data-card': d.card },
+  return h('div', { class: 'page flow', id: 'assess', 'data-card': d.card, oninput: keepSoon, onchange: keepSoon, onclick: (e) => { if (e.target.closest('.pick')) keepSoon(); } },
     h('div', { class: 'flow-top' }, h('button', { class: 'round pale', type: 'button', 'aria-label': t('back'), onclick: () => { if (d.back) { d.card = 'review'; d.back = null; redraw(); } else if (d.card === 'who') go('home'); else step(-1); } }, icon('chevron-left')),
       h('div', {}, h('p', {}, h('b', {}, t('step', { n: c.step })), ` · ${t(`st.${c.step}`)}`), sections(c.step)), speaker(words)),
     c.step === 4 && d.card !== 'where' && concern() && h('p', { class: 'topic-now' }, icon('activity'), h('span', {}, [concern(), d.part && d.chosen && partName(d.part, d.side)].filter(Boolean).join(' · '))),
@@ -256,6 +268,7 @@ export function pageAssess(arg = '') {
     if (arg) history.replaceState(null, '', '#/assess');
   }
   if (!CARDS[d.card]) d.card = 'who';
+  if (d.card === 'follow' && !CARDS.follow.when()) skip();
   return draw();
 }
 
@@ -289,6 +302,7 @@ async function finish() {
     }, stop.signal);
   } catch { answer = saved(text); }
   if (d !== mine || stop.signal.aborted) return;
+  clearTimeout(soon); soon = 0;
   const { plan: planned, consent, safe, card, ...facts } = d;
   const check = { id: d.id, at: Date.now(), lang: state.lang, concern: text, level: answer.level || 'info', question_en: answer.question_en || planned?.question_en || '', age: ageText(), group: group(), details: details(), d: facts, answer };
   save({ checks: [check, ...state.checks.filter((c) => c.id !== check.id)].slice(0, 40), draft: null }); d = null;
@@ -333,7 +347,8 @@ export function drawResult(c, demo = false) {
         signs.length > 0 && h('div', {}, h('p', { class: 'note' }, t('rs.symptoms')), h('ul', { class: 'tags' }, signs.map((x) => h('li', {}, x)))))),
         a.sources?.length > 0 && h('details', { class: 'card part' }, h('summary', {}, icon('book-open'), t('ans.sources')), h('ul', {}, a.sources.map((x) => h('li', {}, x.url ? h('a', { href: x.url, target: '_blank', rel: 'noopener' }, x.title) : x.title, x.org && `, ${x.org}`, x.quote && h('q', { lang: 'en' }, `${x.quote}…`))))),
         !demo && h('p', { class: 'badge' }, icon('check'), t('rs.save')), actions, !demo && h('a', { class: 'btn', href: '#/ask' }, icon('mic'), t('ans.follow')),
-        h('p', { class: 'note' }, t('ans.note')), h('a', { class: 'btn neel wide', href: '#/assess/new' }, t(demo ? 'rs.own' : 'home.start'), icon('arrow-right')))));
+        h('p', { class: 'note' }, t('ans.note')), h('a', { class: 'btn neel wide', href: '#/assess/new' }, t(demo ? 'rs.own' : 'home.start'), icon('arrow-right')),
+        !demo && h('button', { class: 'quiet', type: 'button', onclick: () => sure(t('rx.delete'), () => { save({ checks: state.checks.filter((x) => x.id !== c.id) }); go('records'); }) }, t('rx.delete')))));
 }
 
 export function pageResult(id) {

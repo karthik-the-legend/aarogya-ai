@@ -668,5 +668,9 @@
  "rs.reported": "What you told us",
  "rs.save": "Saved in your health history",
  "rv.sub": "Tap the pencil to change an answer.",
- "doc.print": "Print or save as PDF"
+ "doc.print": "Print or save as PDF",
+ "rx.camera": "Take a photo",
+ "rx.file": "Choose a file",
+ "rx.noapp": "No app on this phone can open this file.",
+ "set.wipe.fail": "Some files could not be deleted. Clear Aarogya's data in the phone settings."
 }

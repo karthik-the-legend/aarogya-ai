@@ -44,10 +44,12 @@ export function guideSteps({ t, content }, id, open) {
   if (open === 'bare') return el('div', {}, lists);
   return open
     ? el('div', { class: 'steps' }, el('h2', { text: g.urgent ? `${t('red.meanwhile')}: ${t(`g.${id}.title`)}` : t(`g.${id}.title`) }), lists)
-    : el('details', { class: 'steps' }, el('summary', { text: t(`g.${id}.title`) }), lists);
+    : el('details', { class: 'steps' }, el('summary', {}, el('span', { text: t(`g.${id}.title`) }), icon('chevron-down')), lists);
 }
 
 /** `ctx` holds t (words), lang, rules, content and listen (a button maker, or nothing). */
+let now = null; // what is open: the signs with their ticks, or a result. It stays when the language is changed.
+
 export function mountCheck(box, ctx) {
   const { t, rules, content } = ctx;
   const code = ctx.lang === 'od' ? 'or' : ctx.lang;
@@ -55,18 +57,23 @@ export function mountCheck(box, ctx) {
   const head = (level, name, word) => el('p', { class: 'tag' }, icon(name), word);
 
   const steps = (id, open) => guideSteps(ctx, id, open);
+  const fresh = () => { now = null; start(true); };
 
+  let still = false; // drawing the same thing again in another language: the page does not jump
   function show(...kids) {
     box.replaceChildren(...kids.flat().filter(Boolean));
+    if (still) return;
     const title = box.querySelector('[tabindex="-1"]');
     title?.focus({ preventScroll: true });
     box.scrollIntoView({ block: 'start', behavior: 'instant' });
   }
 
-  function result({ level, guides, wrote, ticked, group }) {
+  function result({ level, guides, wrote, on = [], group }) {
+    now = { result: { level, guides, wrote, on, group } };
+    const ticked = on.map((i) => t(`s.${group}.${i}`));
     const said = wrote ? el('p', { class: 'said' }, el('span', { text: t('you') }), el('q', { text: wrote }))
       : ticked.length > 0 && el('ul', { class: 'said' }, ticked.map((s) => el('li', { text: s })));
-    const again = el('button', { class: 'btn', type: 'button', onclick: () => start(true) }, icon('refresh-cw'), t('check.again'));
+    const again = el('button', { class: 'btn', type: 'button', onclick: fresh }, icon('refresh-cw'), t('check.again'));
     const speak = (parts) => ctx.listen?.(parts.filter(Boolean).join('\n'));
     const heading = (text) => el('h2', { class: 'verdict', tabindex: '-1', text });
     const aloud = (id) => guideText(ctx, id);
@@ -82,40 +89,41 @@ export function mountCheck(box, ctx) {
       const watch = (content.signs[group] || []).flatMap((s, i) => (s.level === 'red' ? [t(`s.${group}.${i}`)] : []));
       return show(el('div', { class: 'result yellow' }, head(level, 'triangle-alert', t('check.yellow')), heading(t('check.yellow.body'))),
         said, el('div', { class: 'row' }, speak([t('check.yellow'), t('check.yellow.body'), ...aloud(guides[0])])), watch.length > 0 && el('div', { class: 'steps' }, el('h2', { text: t('watch') }), el('p', { text: t('watch.sub') }), el('ul', { class: 'watch' }, watch.map((s) => el('li', {}, icon('siren'), el('span', { text: s }))))),
-        guides.map((g) => steps(g, true)), el('div', { class: 'row' }, wrote && el('button', { class: 'btn main', type: 'button', onclick: () => start(true) }, icon('clipboard-list'), t('tap')), !wrote && again));
+        guides.map((g) => steps(g, true)), el('div', { class: 'row' }, wrote && el('button', { class: 'btn main', type: 'button', onclick: fresh }, icon('clipboard-list'), t('tap')), !wrote && again));
     }
     return show(el('div', { class: 'result green' }, head(level, 'circle-check', wrote ? t('green.title') : t('check.green')), heading(t('green.not')),
       el('p', { text: wrote ? t('green.miss') : t('check.green.body') }), el('div', { class: 'calls' }, call('112'), call('108'))),
       said, el('div', { class: 'row' }, speak([wrote ? t('green.title') : t('check.green'), t('green.not'), wrote ? t('green.miss') : t('check.green.body')]),
-        wrote ? el('button', { class: 'btn main', type: 'button', onclick: () => start(true) }, icon('clipboard-list'), t('tap')) : again));
+        wrote ? el('button', { class: 'btn main', type: 'button', onclick: fresh }, icon('clipboard-list'), t('tap')) : again));
   }
 
   function write(text) {
     const wrote = text.trim();
     if (!wrote) return;
     const { level, guide } = classify(rules, wrote);
-    result({ level, guides: guide ? [guide] : [], wrote, ticked: [] });
+    result({ level, guides: guide ? [guide] : [], wrote });
   }
 
-  function signs(group) {
+  function signs(group, ticks = []) {
     const list = content.signs[group];
-    const boxes = list.map((_, i) => el('input', { type: 'checkbox', id: `sign-${i}` }));
+    now = { group, ticks };
+    const boxes = list.map((_, i) => el('input', { type: 'checkbox', id: `sign-${i}`, checked: ticks.includes(i) }));
     const done = el('span');
-    const relabel = () => { done.textContent = t(boxes.some((b) => b.checked) ? 'check.result' : 'check.none'); };
+    const relabel = () => { now.ticks = boxes.map((b, i) => (b.checked ? i : -1)).filter((i) => i >= 0); done.textContent = t(boxes.some((b) => b.checked) ? 'check.result' : 'check.none'); };
     const finish = () => {
-      const on = list.map((s, i) => ({ ...s, text: t(`s.${group}.${i}`) })).filter((_, i) => boxes[i].checked);
+      const on = list.filter((_, i) => boxes[i].checked);
       const level = on.some((s) => s.level === 'red') ? 'red' : on.length ? 'yellow' : 'green'; // the same decision as the app's sign checker
-      result({ level, group, ticked: on.map((s) => s.text), guides: [...new Set(on.filter((s) => s.level === level).map((s) => s.guide).filter(Boolean))].slice(0, 2) });
+      result({ level, group, on: now.ticks, guides: [...new Set(on.filter((s) => s.level === level).map((s) => s.guide).filter(Boolean))].slice(0, 2) });
     };
     relabel();
-    show(el('button', { class: 'back', type: 'button', onclick: () => start(true) }, icon('chevron-left'), t('back')),
+    show(el('button', { class: 'back', type: 'button', onclick: fresh }, icon('chevron-left'), t('back')),
       el('h2', { tabindex: '-1', text: t(`check.${group}`) }), el('p', { class: 'soft', text: t('check.sub') }),
       el('div', { class: 'signs', onchange: relabel }, list.map((s, i) => el('label', { for: `sign-${i}` }, icon(s.icon), el('span', { text: t(`s.${group}.${i}`) }), boxes[i]))),
       el('div', { class: 'stick' }, el('button', { class: 'btn main wide', type: 'button', onclick: finish }, done)));
   }
 
   function start(move) {
-    const input = el('input', { id: 'say', autocomplete: 'off', maxlength: 300, enterkeyhint: 'go' });
+    const input = el('input', { id: 'say', autocomplete: 'off', maxlength: 300, enterkeyhint: 'go', value: now?.text, oninput: () => { now = { text: input.value }; } });
     const examples = [DANGER[ctx.lang], t('topic.loose.ask'), t('topic.cough.ask')];
     const kids = [el('h2', { tabindex: '-1', text: t('check.who') }),
       el('div', { class: 'who' }, Object.keys(content.signs).map((g) => el('button', { type: 'button', onclick: () => signs(g) }, icon(WHO[g]), el('span', { text: t(`check.${g}`) }), icon('chevron-right')))),
@@ -126,6 +134,8 @@ export function mountCheck(box, ctx) {
     if (move) show(kids); else box.replaceChildren(...kids);
   }
   box.lang = code;
-  start(false);
-  return signs;
+  still = true;
+  if (now?.result) result(now.result); else if (now?.group) signs(now.group, now.ticks); else start(false);
+  still = false;
+  return (group, moved) => { if (moved || !(now?.group || now?.result)) signs(group); };
 }

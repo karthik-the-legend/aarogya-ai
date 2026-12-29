@@ -24,10 +24,13 @@ export function bodyView({ part = '', side = '', onpick, peek = false, still = f
   const host = h('div', { class: `body3d${still ? ' still' : ''}${peek ? ' peek' : ''}` }, wait, tag && label);
   const tool = (name, key, onclick) => h('button', { class: 'round pale', type: 'button', 'aria-label': t(key), title: t(key), onclick }, icon(name));
   const press = (row, i) => row.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
-  const faces = h('div', { class: 'seg', role: 'group', 'aria-label': t('b.title') }, FACES.map(([id, key], i) => h('button', { type: 'button', onclick: () => { face = id; now = ['', '']; body?.aim(null, id); press(faces, i); name(); } }, t(key))));
-  const layers = h('div', { class: 'seg layers', role: 'group', 'aria-label': t('b.layers') }, LAYERS.map(([id, key, pic], i) => h('button', { type: 'button', onclick: () => { within = id; body?.show(id); press(layers, i); } }, icon(pic), t(key))));
+  // on a phone the choices are below the body: bring it back into view, so the change is seen
+  const seen = () => { const at = host.getBoundingClientRect(); if (at.top < 0) host.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const faces = h('div', { class: 'seg', role: 'group', 'aria-label': t('b.title') }, FACES.map(([id, key], i) => h('button', { type: 'button', onclick: () => { face = id; now = ['', '']; body?.aim(null, id); press(faces, i); name(); seen(); } }, t(key))));
+  const layers = h('div', { class: 'seg layers', role: 'group', 'aria-label': t('b.layers') }, LAYERS.map(([id, key, pic], i) => h('button', { type: 'button', onclick: () => { within = id; body?.show(id); press(layers, i); seen(); } }, icon(pic), t(key))));
   const full = tool('maximize', 'b.full', () => stretch(!view.classList.contains('full')));
   const esc = (e) => { if (e.key === 'Escape') stretch(false); };
+  addEventListener('hashchange', () => document.removeEventListener('keydown', esc), { once: true });
   function stretch(on) {
     view.classList.toggle('full', on); document.documentElement.classList.toggle('locked', on);
     full.replaceChildren(icon(on ? 'minimize' : 'maximize')); full.setAttribute('aria-label', t(on ? 'b.small' : 'b.full')); full.title = t(on ? 'b.small' : 'b.full');
@@ -36,6 +39,7 @@ export function bodyView({ part = '', side = '', onpick, peek = false, still = f
   function name() {
     label.replaceChildren(...(now[0] ? [h('small', {}, t('b.picked')), partName(...now)] : [onpick && !peek ? t('b.hint') : '']));
     label.hidden = !now[0] && (!onpick || peek);
+    body?.canvas.setAttribute('aria-label', now[0] ? partName(...now) : t('b.title'));
     if (broken) { host.querySelector('.flat')?.remove(); host.prepend(flat(now, onpick && pick)); }
   }
   const show = (id, s = '') => { now = [REGIONS[id] ? id : '', s]; face = ''; press(faces, now[0] ? -1 : 0); body?.aim(now[0] || null, s); name(); };
@@ -46,7 +50,9 @@ export function bodyView({ part = '', side = '', onpick, peek = false, still = f
   const view = h('div', { class: 'viewer' }, h('div', { class: 'frame' }, host, !still && !peek && h('div', { class: 'tools' }, full, tool('zoom-in', 'b.in', () => body?.closer(0.75)), tool('zoom-out', 'b.out', () => body?.closer(1.33)), tool('rotate-ccw', 'b.reset', () => { show(''); if (now[0] === '') face = ''; }))),
     !still && !peek && faces, !still && !peek && h('p', { class: 'cap' }, t('b.layers')), !still && !peek && layers);
   name();
-  if (new URLSearchParams(location.search).has('no3d')) queueMicrotask(fail); // for trying out the flat picture
+  const net = navigator.connection; // on a data saver or a very slow network the small preview stays a picture; the full page still loads the 3D body
+  if (peek && (net?.saveData || /2g/.test(net?.effectiveType))) host.addEventListener('click', () => onpick?.('', ''));
+  else if (new URLSearchParams(location.search).has('no3d')) queueMicrotask(fail); // for trying out the flat picture
   else import('./anatomy.js').then((m) => m.getBody()).then((b) => {
     if (!host.isConnected || broken) return;
     wait.remove(); body = b;
