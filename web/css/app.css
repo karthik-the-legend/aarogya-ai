@@ -73,7 +73,7 @@ main { flex: 1; display: flex; flex-direction: column; width: 100%; min-width: 0
 
 /* The 3D body */
 .viewer { min-width: 0; display: grid; gap: .75rem; } .frame { position: relative; min-width: 0; }
-.body3d { position: relative; height: min(32rem, 54dvh); min-height: 19rem; overflow: hidden; border-radius: var(--r-xl); background: var(--stage); }
+.body3d { scroll-margin-top: 5rem; position: relative; height: min(32rem, 54dvh); min-height: 19rem; overflow: hidden; border-radius: var(--r-xl); background: var(--stage); }
 .body3d canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: grab; animation: appear .4s both; } @keyframes appear { from { opacity: 0; } } .body3d canvas:active { cursor: grabbing; }
 .body3d:is(.still, .peek) { height: 100%; min-height: 0; background: none; border-radius: 0; } .body3d.still canvas { cursor: auto; }
 .load { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; font-weight: 500; font-size: .95rem; } .load img { grid-area: 1 / 1; height: 94%; max-width: 100%; object-fit: contain; opacity: .35; position: absolute; } .load span { display: flex; align-items: center; gap: .6rem; padding: .5rem .9rem; border-radius: var(--r-m); background: var(--surface); z-index: 1; } .load .spin { width: 1.2rem; height: 1.2rem; } .peek .load span { display: none; } .peek .load img { opacity: 1; }

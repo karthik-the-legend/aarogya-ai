@@ -15,7 +15,7 @@ The app shows the same credits under **Profile → Licences**, and the website s
 
 ## Changes made
 
-- **BodyParts3D:** shapes were simplified and joined by `tools/anatomy.py`, colours were added, and the shorts were drawn for this app. The flat pictures are made from the same model.
+- **BodyParts3D:** shapes were simplified and joined by `tools/anatomy.py` and colours were added. The head was restyled as a teaching mannequin (closed eyelids, plain ears and softer features; the original has no ears), the muscle of the heart's two lower chambers was worked out from the space inside them, and the shorts were drawn for this app. The flat pictures are made from the same model.
 - **Fonts:** cut down to the letters needed. `name-*.woff2` hold only the names of the languages.
 - **Lucide:** only the icons used are kept. The person, body and logo drawings were made for this app.
 

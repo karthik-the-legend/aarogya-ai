@@ -1,31 +1,37 @@
-// Where each part of the body is, in millimetres from the middle of the 3D body:
-// x to the person's left, y up, z to the front. Read off the bones and organs of
-// the model itself (tools/anatomy.py prints them). `pair` parts exist left and right.
+// Where each part of the body is, in millimetres from the middle of the 3D body: x to the person's left, y up,
+// z to the front. Read off the bones and organs of the model itself (tools/anatomy.py).
+// A part is a rounded bar from `a` to `b`, `r` thick. `cut` keeps one side of a plane (inside is below 0).
+// `arm`: 1 only on an arm or hand, 0 never on one. `pair` parts exist left and right; the left one is described.
+const FRONT = (z) => [0, 0, -1, z], REAR = (z) => [0, 0, 1, -z];
 export const REGIONS = {
-  head: { at: [0, 792, 5], r: 92, zoom: 500, from: 'front' },
-  eye: { at: [31, 736, 62], r: 21, zoom: 430, from: 'front', pair: true },
-  ear: { at: [76, 722, -14], r: 34, zoom: 440, from: 'side', pair: true },
-  nose: { at: [0, 716, 82], r: 30, zoom: 470, from: 'nose' },
-  mouth: { at: [0, 672, 74], r: 30, zoom: 450, from: 'front' },
-  throat: { at: [0, 628, 22], r: 42, zoom: 480, from: 'low' },
-  neck: { at: [0, 612, -45], r: 62, zoom: 520, from: 'back' },
-  chest: { at: [0, 462, 45], r: 140, zoom: 560, from: 'front' },
-  upper_abdomen: { at: [0, 290, 60], r: 98, zoom: 480, from: 'front' },
-  lower_abdomen: { at: [0, 130, 60], r: 98, zoom: 480, from: 'front' },
-  back: { at: [0, 330, -100], r: 170, zoom: 720, from: 'back' },
-  shoulder: { at: [165, 535, -20], r: 78, zoom: 420, from: 'front', pair: true },
-  arm: { at: [197, 395, -25], r: 82, zoom: 460, from: 'front', pair: true },
-  elbow: { at: [228, 250, -22], r: 52, zoom: 460, from: 'front', pair: true },
-  hand: { at: [262, -10, 25], r: 92, zoom: 520, from: 'front', pair: true },
-  hip: { at: [130, 62, -20], r: 80, zoom: 480, from: 'front', pair: true },
-  thigh: { at: [105, -170, 10], r: 118, zoom: 600, from: 'front', pair: true },
-  knee: { at: [80, -402, 5], r: 66, zoom: 520, from: 'front', pair: true },
-  leg: { at: [73, -600, -20], r: 108, zoom: 560, from: 'front', pair: true },
-  foot: { at: [80, -825, 20], r: 84, zoom: 480, from: 'high', pair: true },
+  head: { a: [0, 780, 10], b: [0, 700, 14], r: 138, cut: [0, -0.958, -0.287, 619], zoom: 330, from: 'front' },
+  eye: { a: [26, 735, 62], b: [38, 735.5, 58], r: 14, zoom: 300, from: 'front', pair: true },
+  ear: { a: [70, 740, -20], b: [68, 712, -15], r: 23, zoom: 330, from: 'side', pair: true },
+  nose: { a: [0, 736, 86], b: [0, 706, 92], r: 19, zoom: 300, from: 'nose' },
+  mouth: { a: [0, 674, 86], b: [17, 675, 80], r: 13, zoom: 300, from: 'front' },
+  throat: { a: [0, 622, 22], b: [0, 580, 18], r: 45, cut: FRONT(-2), zoom: 360, from: 'low' },
+  neck: { a: [0, 650, -40], b: [0, 585, -52], r: 62, cut: REAR(-14), zoom: 400, from: 'back' },
+  chest: { a: [0, 455, 70], b: [72, 455, 60], r: 82, cut: FRONT(5), arm: 0, zoom: 500, from: 'front' },
+  upper_abdomen: { a: [0, 298, 85], b: [48, 298, 70], r: 68, cut: FRONT(5), arm: 0, zoom: 440, from: 'front' },
+  lower_abdomen: { a: [0, 146, 85], b: [48, 146, 70], r: 70, cut: FRONT(5), arm: 0, zoom: 440, from: 'front' },
+  back: { a: [0, 470, -70], b: [0, 200, -70], r: 112, cut: REAR(-18), arm: 0, zoom: 600, from: 'back' },
+  shoulder: { a: [150, 530, -25], b: [180, 492, -26], r: 62, zoom: 380, from: 'front', pair: true },
+  arm: { a: [188, 430, -26], b: [212, 322, -24], r: 56, arm: 1, zoom: 400, from: 'front', pair: true },
+  elbow: { a: [226, 268, -24], b: [230, 240, -20], r: 52, arm: 1, zoom: 360, from: 'front', pair: true },
+  hand: { a: [256, 10, 14], b: [274, -85, 56], r: 78, arm: 1, zoom: 340, from: 'front', pair: true },
+  hip: { a: [120, 66, -18], b: [128, 34, -18], r: 74, cut: [0, 1, 0, -106], arm: 0, zoom: 440, from: 'hip', pair: true },
+  thigh: { a: [104, -90, -5], b: [90, -285, -5], r: 100, zoom: 520, from: 'front', pair: true },
+  knee: { a: [81, -396, -5], b: [80, -414, -8], r: 78, zoom: 380, from: 'front', pair: true },
+  leg: { a: [76, -535, -25], b: [74, -700, -30], r: 72, zoom: 480, from: 'front', pair: true },
+  foot: { a: [76, -850, -40], b: [98, -860, 85], r: 80, zoom: 360, from: 'high', pair: true },
 };
-// Parts of the face are shown with the whole head around them, never as a close-up of the eyes.
-const HEAD = [0, 712, 0];
-const VIEW = { front: [0.18, 0.05, 1], nose: [0.72, 0.03, 1], low: [0.25, -0.12, 1], high: [0.35, 0.55, 1], back: [-0.2, 0.08, -1], side: [1, 0.05, 0.25] };
+/** The part an organ belongs to, for a tap on the organ itself at height y. Bones go by place. */
+const belly = (y) => (y > 222 ? 'upper_abdomen' : 'lower_abdomen');
+const ORGANS = { heart: 'chest', airway: (y) => (y > 560 ? 'throat' : 'chest'), lung: 'chest', nose_in: 'nose', mouth: (y) => (y > 640 ? 'mouth' : 'throat'), stomach: (y) => (y > 560 ? 'throat' : y > 385 ? 'chest' : 'upper_abdomen'), liver: 'upper_abdomen', gland: (y) => (y > 560 ? 'throat' : belly(y)), bowel: belly, kidney: (y) => (y > 170 ? 'back' : 'lower_abdomen'), brain: 'head' };
+export const partOf = (organ, y) => (typeof ORGANS[organ] === 'function' ? ORGANS[organ](y) : ORGANS[organ]);
+// Parts of the face are shown with the whole head around them.
+const HEAD = [0, 728, 0];
+const VIEW = { front: [0.18, 0.05, 1], nose: [0.72, 0.03, 1], low: [0.3, -0.1, 1], high: [0.45, 0.6, 1], back: [-0.2, 0.08, -1], side: [1, 0.05, 0.32], hip: [0.75, 0.05, 1] };
 
 export const isPlace = (id) => Boolean(REGIONS[id]);
 /** Where the part is, where to look from, and how close. No side given: both. */
@@ -33,22 +39,29 @@ export function place(id, side) {
   const r = REGIONS[id];
   if (!r) return null;
   const flip = ([x, y, z], on) => [on ? -x : x, y, z];
-  const spots = (r.pair ? (side ? [side === 'right'] : [false, true]) : [false]).map((right) => [...flip(r.at, right), r.r]);
-  const both = r.pair && !side;
-  return { spots, look: ['eye', 'nose', 'mouth', 'ear', 'head'].includes(id) ? HEAD : both ? [0, r.at[1], r.at[2]] : spots[0].slice(0, 3), zoom: both ? Math.max(r.zoom, r.at[0] * 2 + r.zoom * 0.7) : r.zoom, from: flip(VIEW[both && r.from === 'side' ? 'front' : r.from], side === 'right') };
+  const both = r.pair && !side, mid = r.a.map((v, i) => (v + r.b[i]) / 2);
+  const look = ['eye', 'nose', 'mouth', 'ear', 'head'].includes(id) ? HEAD : r.pair && !both ? flip(mid, side === 'right') : [0, mid[1], mid[2] / 2];
+  return { look, zoom: both && look !== HEAD ? Math.max(r.zoom, mid[0] * 2 + r.zoom * 0.7) : r.zoom, from: flip(VIEW[both && r.from !== 'high' ? 'front' : r.from], side === 'right') };
 }
-/** The part nearest to a point on the skin. */
-export function partAt([x, y, z], facing) {
+/** How far a point is outside a part, in millimetres; below 0 is inside. The picture works this out the same way (anatomy.js). */
+export function apart(id, [x, y, z], arm = 0) {
+  const { a, b, r, cut, arm: on } = REGIONS[id], p = [Math.abs(x), y, z];
+  const ab = b.map((v, i) => v - a[i]), ap = p.map((v, i) => v - a[i]), dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+  const k = Math.min(1, Math.max(0, dot(ap, ab) / dot(ab, ab)));
+  let d = Math.hypot(...ap.map((v, i) => v - ab[i] * k)) - r;
+  if (cut) d = Math.max(d, dot(p, cut) + cut[3]);
+  if (on !== undefined) d = Math.max(d, (on ? 0.5 - arm : arm - 0.5) * 60);
+  return d;
+}
+/** The part at a point of the skin: the smallest one around it, or else the nearest. */
+export function partAt(point, facing = 0, arm = 0) {
   let best = null, least = Infinity;
   for (const [id, r] of Object.entries(REGIONS)) {
-    if (id === 'back' && facing > -0.2) continue;
-    if (facing < -0.2 && ['chest', 'upper_abdomen', 'lower_abdomen', 'throat'].includes(id)) continue;
-    const at = [r.pair ? Math.abs(x) : x, y, z].map((v, i) => v - r.at[i]);
-    if (id === 'back') at[0] *= 0.8;
-    const d = Math.hypot(...at) / r.r;
-    if (d < least) { least = d; best = id; }
+    if (id === 'back' ? facing > 0.2 : facing < -0.2 && ['chest', 'upper_abdomen', 'lower_abdomen', 'throat'].includes(id)) continue;
+    const d = apart(id, point, arm), score = d < 0 ? r.r - 1000 : d;
+    if (score < least) { least = score; best = id; }
   }
-  return { id: best, side: REGIONS[best].pair ? (x > 0 ? 'left' : 'right') : '' };
+  return { id: best, side: REGIONS[best].pair ? (point[0] > 0 ? 'left' : 'right') : '' };
 }
 // The larger parts on the flat picture (img/flat.webp), in percent from its left and top. The list has the rest.
-export const FLAT = {"head": [49.9, 7.2], "chest": [49.2, 24.7], "upper_abdomen": [49, 34], "lower_abdomen": [49, 42.7], "shoulder|left": [67.8, 21], "shoulder|right": [33.1, 21.3], "arm|left": [71.2, 28.5], "arm|right": [29.9, 28.7], "elbow|left": [74.4, 36.2], "elbow|right": [26.7, 36.3], "hand|left": [79.5, 53], "hand|right": [20.2, 53], "hip|left": [63, 48.6], "hip|right": [37.4, 48.6], "thigh|left": [60.9, 58.7], "thigh|right": [38.8, 58.6], "knee|left": [58.3, 71], "knee|right": [41.5, 70.8], "leg|left": [58, 81.3], "leg|right": [42.7, 81.1], "foot|left": [58.1, 93.6], "foot|right": [41.3, 93.3]};
+export const FLAT = {"head":[49.9,7.4],"chest":[49.4,25.2],"upper_abdomen":[49.3,33.7],"lower_abdomen":[49.3,41.9],"shoulder|left":[67.8,22.4],"shoulder|right":[33.2,22.6],"arm|left":[71.5,29.6],"arm|right":[29.6,29.8],"elbow|left":[74.4,36.1],"elbow|right":[26.7,36.2],"hand|left":[77.7,51.8],"hand|right":[21.6,51.7],"hip|left":[63.3,47],"hip|right":[37.4,47],"thigh|left":[60.3,59.7],"thigh|right":[39.9,59.6],"knee|left":[58.6,71.2],"knee|right":[41.7,71],"leg|left":[58.3,82.3],"leg|right":[42.7,82.1],"foot|left":[58.8,95.3],"foot|right":[40.5,95]};

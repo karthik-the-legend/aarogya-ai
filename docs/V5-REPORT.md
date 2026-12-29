@@ -109,7 +109,7 @@ The graphics chip was this computer's, not a phone's. A cheap phone will be slow
 - Not tried on a real Android phone, with TalkBack, or by elderly or first-time users.
 - 83 new lines were translated by computer. See [v5-wording-to-review.md](v5-wording-to-review.md).
 - No doctor has reviewed the app.
-- The 3D body is an adult male. Muscles, lungs, liver and spleen are not offered, because the source has no complete surface for them.
+- The 3D body is an adult male. Muscles, lung surfaces and the spleen are not offered. (Version 5.1 adds the liver: this report first said the source had none, which was wrong. See [3D-BODY.md](3D-BODY.md).)
 - The paracetamol guide still contains the doses from its source, as before.
 - AI answers and voice need the server. It is not online yet, so away from the home network only the offline parts work.
 

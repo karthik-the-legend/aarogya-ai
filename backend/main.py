@@ -37,7 +37,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("aarogya")
 
-VERSION = "5.0.0"
+VERSION = "5.1.0"
 MAX_AUDIO = 6 * 1024 * 1024
 PER_MINUTE = int(os.getenv("RATE_LIMIT_PER_MINUTE", "40"))  # for one visitor
 PER_DAY = int(os.getenv("DAILY_LIMIT_PER_VISITOR", "0"))  # 0 means no limit

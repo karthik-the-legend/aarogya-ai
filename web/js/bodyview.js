@@ -24,8 +24,10 @@ export function bodyView({ part = '', side = '', onpick, peek = false, still = f
   const host = h('div', { class: `body3d${still ? ' still' : ''}${peek ? ' peek' : ''}` }, wait, tag && label);
   const tool = (name, key, onclick) => h('button', { class: 'round pale', type: 'button', 'aria-label': t(key), title: t(key), onclick }, icon(name));
   const press = (row, i) => row.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
-  const faces = h('div', { class: 'seg', role: 'group', 'aria-label': t('b.title') }, FACES.map(([id, key], i) => h('button', { type: 'button', onclick: () => { face = id; now = ['', '']; body?.aim(null, id); press(faces, i); name(); } }, t(key))));
-  const layers = h('div', { class: 'seg layers', role: 'group', 'aria-label': t('b.layers') }, LAYERS.map(([id, key, pic], i) => h('button', { type: 'button', onclick: () => { within = id; body?.show(id); press(layers, i); } }, icon(pic), t(key))));
+  // on a phone the choices are below the body: bring it back into view, so the change is seen
+  const seen = () => { const at = host.getBoundingClientRect(); if (at.top < 0) host.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+  const faces = h('div', { class: 'seg', role: 'group', 'aria-label': t('b.title') }, FACES.map(([id, key], i) => h('button', { type: 'button', onclick: () => { face = id; now = ['', '']; body?.aim(null, id); press(faces, i); name(); seen(); } }, t(key))));
+  const layers = h('div', { class: 'seg layers', role: 'group', 'aria-label': t('b.layers') }, LAYERS.map(([id, key, pic], i) => h('button', { type: 'button', onclick: () => { within = id; body?.show(id); press(layers, i); seen(); } }, icon(pic), t(key))));
   const full = tool('maximize', 'b.full', () => stretch(!view.classList.contains('full')));
   const esc = (e) => { if (e.key === 'Escape') stretch(false); };
   function stretch(on) {

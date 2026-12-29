@@ -1,6 +1,6 @@
 # Aarogya: features and UI
 
-Version 5.0.0 (28 December 2026). Health information by voice, text or touch, in 11 languages.
+Version 5.1.0 (29 December 2026). Health information by voice, text or touch, in 11 languages.
 
 **Aarogya gives general information. It does not diagnose and does not prescribe.**
 
@@ -50,12 +50,12 @@ An unfinished check is saved on the phone, and Home offers to continue it.
 
 ## 4. The 3D body
 
-- Made from **BodyParts3D**, a published anatomy set. Nothing inside was invented.
-- Skin, bones, brain, eyes, nose passages, mouth, airways, heart, stomach, bowel, kidneys and bladder.
+- Made from **BodyParts3D**, a published anatomy set. Bones and organs keep their real shape and place. Three things are ours: the mannequin head (closed eyes, plain ears), the muscle of the heart's lower chambers, worked out from the space inside them, and the shorts.
+- Skin, bones, brain, nose passages, mouth, airways, lung vessels, heart, stomach, liver, pancreas, gallbladder, bowel, kidneys and bladder.
 - Turn, zoom, front, back and side views, reset and full screen.
-- **Look inside:** outside, bones, breathing, digestion, heart, brain, kidneys and bladder. Muscles, lungs, liver and spleen are not offered, because the source has no complete surface for them.
+- **Look inside:** outside, bones, breathing, digestion, heart, brain, kidneys and bladder. Muscles and spleen are not offered. The lungs are shown by their airways and vessels, because the source has no lung surface.
 - 20 body parts can be chosen by touch or from a list; paired parts as left or right.
-- The part glows and the view moves to it: a cold lights up the nose and nasal passages.
+- The part is filled in teal with a thin outline and the view moves to it. In an inside view, a tap marks the organ itself.
 - If a phone cannot draw 3D, a flat picture with the same parts and the searchable list are shown.
 
 ## 5. Safety
@@ -131,7 +131,7 @@ All values are in one file, `web/css/tokens.css`, used by the app and the websit
 - No doctor has reviewed the app. The new wording was translated by computer and needs native speakers: see [app-wording-to-review.md](app-wording-to-review.md).
 - Doctor booking is a link to eSanjeevani, not a booking inside the app.
 - The app does not read prescriptions. The person copies the details and ticks that they checked them.
-- The 3D body is an adult male. The source has no complete liver, spleen or lung surface, so these are not shown.
+- The 3D body is an adult male. The source has no spleen or lung surface, so these are not shown.
 - Typed words for choking, burns, road accidents and bleeding are not always recognised in Indian languages. The danger-sign buttons and the 112 and 108 buttons work in every language.
 - The existing paracetamol first aid guide includes doses from its original source.
 - Not yet tested on a real Android phone.
