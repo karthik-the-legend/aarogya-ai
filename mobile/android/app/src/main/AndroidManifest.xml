@@ -36,6 +36,12 @@
         </provider>
     </application>
 
+    <!-- Android 11 and later: the app may look for the phone's camera and for an app that opens a PDF. -->
+    <queries>
+        <intent><action android:name="android.media.action.IMAGE_CAPTURE" /></intent>
+        <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="application/pdf" /></intent>
+    </queries>
+
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />

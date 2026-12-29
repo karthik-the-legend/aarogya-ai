@@ -13,15 +13,21 @@ self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('site-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
 ));
 
+// On a very weak network the stored copy is shown after four seconds instead of a blank page,
+// and for the next minute it is not waited for again.
+let slow = 0;
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || /\/api\/|\.apk$/.test(url.pathname)) return;
-  const stored = () => caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true }));
+  // a page opened by any other address, such as index.html, is the same single page
+  const stored = () => caches.open(CACHE).then(async (c) => (await c.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' ? c.match('./') : undefined));
+  let answered = false;
   const network = async () => {
-    const response = await fetch(e.request);
+    const response = await fetch(e.request); answered = true;
     if (response.status === 200) { const copy = response.clone(); e.waitUntil(caches.open(CACHE).then((c) => c.put(url.pathname, copy))); }
     return response;
   };
+  const late = () => new Promise((show) => { setTimeout(() => stored().then((r) => { if (r && !answered) { slow = Date.now() + 60000; show(r); } }), Date.now() < slow ? 300 : 4000); });
   if (/\/(fonts|icons|img)\/|\.webp$/.test(url.pathname)) e.respondWith(stored().then((r) => r || network()));
-  else e.respondWith(network().catch(async () => (await stored()) || Response.error()));
+  else e.respondWith(Promise.race([network().catch(async () => (await stored()) || Response.error()), late()]));
 });

@@ -15,7 +15,7 @@ The Indian-language lines were translated by computer. **Please have a native sp
 - Kannada: ಶುಭೋದಯ
 - Odia: ଶୁଭ ସକାଳ
 - Malayalam: സുപ്രഭാതം
-- Punjabi: ਸੁप्रभात
+- Punjabi: ਸੁਪ੍ਰਭਾਤ
 
 **Good afternoon** (`home.afternoon`)
 
@@ -1084,3 +1084,59 @@ The Indian-language lines were translated by computer. **Please have a native sp
 - Odia: ଓପନ୍-ସୋର୍ସ ଅଂଶ
 - Malayalam: ഓപ്പൺ സോഴ്സ് ഭാഗങ്ങൾ
 - Punjabi: ਓਪਨ-ਸੋਰਸ ਹਿੱਸੇ
+
+## Added in the audit of 5.1
+
+Four new lines for the app, none of them medical. Four older lines were corrected as well: letters of another script in Telugu `b.help`, Punjabi `home.morning` and Odia `faq.1`, and the English word "Privacy" in Tamil `priv`.
+
+**Take a photo** (`rx.camera`)
+
+- Hindi: फोटो लें
+- Bengali: ছবি তুলুন
+- Marathi: फोटो काढा
+- Telugu: ఫోటో తీయండి
+- Tamil: போட்டோ எடுங்கள்
+- Gujarati: ફોટો લો
+- Kannada: ಫೋಟೋ ತೆಗೆಯಿರಿ
+- Odia: ଫଟୋ ଉଠାନ୍ତୁ
+- Malayalam: ഫോട്ടോ എടുക്കുക
+- Punjabi: ਫੋਟੋ ਖਿੱਚੋ
+
+**Choose a file** (`rx.file`)
+
+- Hindi: फाइल चुनें
+- Bengali: ফাইল বেছে নিন
+- Marathi: फाइल निवडा
+- Telugu: ఫైల్ ఎంచుకోండి
+- Tamil: ஃபைலைத் தேர்ந்தெடுங்கள்
+- Gujarati: ફાઇલ પસંદ કરો
+- Kannada: ಫೈಲ್ ಆಯ್ಕೆ ಮಾಡಿ
+- Odia: ଫାଇଲ୍ ବାଛନ୍ତୁ
+- Malayalam: ഫയൽ തിരഞ്ഞെടുക്കുക
+- Punjabi: ਫਾਈਲ ਚੁਣੋ
+
+**No app on this phone can open this file.** (`rx.noapp`)
+
+- Hindi: इस फोन का कोई ऐप यह फाइल नहीं खोल सकता।
+- Bengali: এই ফোনের কোনো অ্যাপ এই ফাইলটি খুলতে পারছে না।
+- Marathi: या फोनमधील कोणतेही अ‍ॅप ही फाइल उघडू शकत नाही.
+- Telugu: ఈ ఫోన్‌లోని ఏ యాప్ కూడా ఈ ఫైల్‌ను తెరవలేదు.
+- Tamil: இந்த போனில் உள்ள எந்த ஆப்பும் இந்த ஃபைலைத் திறக்க முடியாது.
+- Gujarati: આ ફોનની કોઈ એપ આ ફાઇલ ખોલી શકતી નથી.
+- Kannada: ಈ ಫೋನ್‌ನಲ್ಲಿರುವ ಯಾವ ಆ್ಯಪ್ ಕೂಡ ಈ ಫೈಲ್ ತೆರೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.
+- Odia: ଏହି ଫୋନର କୌଣସି ଆପ୍ ଏହି ଫାଇଲ୍ ଖୋଲିପାରିବ ନାହିଁ।
+- Malayalam: ഈ ഫോണിലെ ഒരു ആപ്പിനും ഈ ഫയൽ തുറക്കാൻ കഴിയില്ല.
+- Punjabi: ਇਸ ਫੋਨ ਦੀ ਕੋਈ ਐਪ ਇਹ ਫਾਈਲ ਨਹੀਂ ਖੋਲ੍ਹ ਸਕਦੀ।
+
+**Some files could not be deleted. Clear Aarogya's data in the phone settings.** (`set.wipe.fail`)
+
+- Hindi: कुछ फाइलें डिलीट नहीं हो सकीं। फोन की सेटिंग में जाकर Aarogya का डेटा मिटाएं।
+- Bengali: কিছু ফাইল মুছে ফেলা যায়নি। ফোনের সেটিংসে গিয়ে Aarogya-র ডেটা মুছে ফেলুন।
+- Marathi: काही फाइल्स डिलीट झाल्या नाहीत. फोनच्या सेटिंग्जमध्ये जाऊन Aarogya चा डेटा काढून टाका.
+- Telugu: కొన్ని ఫైల్‌లు డిలీట్ కాలేదు. ఫోన్ సెట్టింగ్స్‌లో Aarogya డేటాను తీసివేయండి.
+- Tamil: சில ஃபைல்களை நீக்க முடியவில்லை. போன் செட்டிங்ஸில் Aarogya-வின் டேட்டாவை அழிக்கவும்.
+- Gujarati: કેટલીક ફાઇલો ડિલીટ થઈ શકી નથી. ફોનના સેટિંગ્સમાં જઈને Aarogya નો ડેટા કાઢી નાખો.
+- Kannada: ಕೆಲವು ಫೈಲ್‌ಗಳನ್ನು ಅಳಿಸಲು ಆಗಲಿಲ್ಲ. ಫೋನ್ ಸೆಟ್ಟಿಂಗ್ಸ್‌ನಲ್ಲಿ Aarogya ಡೇಟಾವನ್ನು ಅಳಿಸಿ.
+- Odia: କିଛି ଫାଇଲ୍ ଡିଲିଟ୍ ହୋଇପାରିଲା ନାହିଁ। ଫୋନ୍ ସେଟିଂସରେ Aarogyaର ଡାଟା ହଟାନ୍ତୁ।
+- Malayalam: ചില ഫയലുകൾ ഡിലീറ്റ് ചെയ്യാൻ കഴിഞ്ഞില്ല. ഫോൺ സെറ്റിംഗ്സിൽ പോയി Aarogya-യുടെ ഡാറ്റ നീക്കം ചെയ്യുക.
+- Punjabi: ਕੁਝ ਫਾਈਲਾਂ ਡਿਲੀਟ ਨਹੀਂ ਹੋ ਸਕੀਆਂ। ਫੋਨ ਦੀ ਸੈਟਿੰਗ ਵਿੱਚ ਜਾ ਕੇ Aarogya ਦਾ ਡਾਟਾ ਮਿਟਾਓ।

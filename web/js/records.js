@@ -2,7 +2,8 @@
 // Photos and files stay in this phone's own database (IndexedDB) and are never sent.
 import { h, icon, toast } from './dom.js';
 import { save, state } from './store.js';
-import { backTo, day, go, near, newId, outside, page, sheet, t } from './ui.js';
+import { isNative } from './api.js';
+import { backTo, day, go, near, newId, outside, page, sheet, t, trail } from './ui.js';
 
 const LIMIT = 10 * 1024 * 1024;
 let opening;
@@ -18,26 +19,44 @@ const store = async (mode, act) => {
 export const files = async (kind) => (await store('readonly', (s) => s.getAll())).filter((f) => !kind || f.kind === kind).sort((a, b) => b.at - a.at);
 const keep = (f) => store('readwrite', (s) => s.put(f));
 const drop = (id) => store('readwrite', (s) => s.delete(id));
-export const wipeFiles = () => store('readwrite', (s) => s.clear());
+/** Empties the database. If that fails, the whole database is thrown away. */
+export async function wipeFiles() {
+  native()?.clear().catch(() => {});
+  try { await store('readwrite', (s) => s.clear()); } catch {
+    await opening?.then((db) => db.close(), () => {}); opening = null;
+    await new Promise((ok, no) => { const r = indexedDB.deleteDatabase('aarogya'); r.onsuccess = ok; r.onerror = r.onblocked = no; });
+  }
+}
+const native = () => (isNative ? window.Capacitor?.Plugins?.Papers : null); // MainActivity.java: opens a kept PDF in the phone's own viewer
 
 /** A button that opens the camera or files and hands over one picture or PDF. */
 export function filePick(label, done, cls = 'btn') {
-  const input = h('input', { type: 'file', accept: 'image/*,application/pdf', class: 'sr', onchange: () => {
+  // The Android app needs to be asked for the camera by itself; a browser offers it together with the files.
+  if (isNative) return h('div', { class: 'two' }, oneFile(t('rx.camera'), done, cls, 'image/*', 'camera'), oneFile(t('rx.file'), done, 'btn wide', 'image/*,application/pdf', 'upload'));
+  return oneFile(label, done, cls, 'image/*,application/pdf', 'camera');
+}
+function oneFile(label, done, cls, accept, pic) {
+  const input = h('input', { type: 'file', accept, capture: isNative && pic === 'camera' && 'environment', class: 'sr', onchange: () => {
     const f = input.files[0]; input.value = '';
     if (!f) return;
     if (f.size > LIMIT) toast(t('rx.big')); else done(f);
   } });
-  return h('label', { class: `${cls} file` }, icon('camera'), h('span', {}, label), input);
+  return h('label', { class: `${cls} file` }, icon(pic), h('span', {}, label), input);
 }
 export async function addReport(f, who) {
   try { await keep({ id: newId(), kind: 'report', who, at: Date.now(), name: f.name, type: f.type, blob: f }); return true; } catch { toast(t('rx.fail')); return false; }
 }
 
-const sure = (question, yes) => {
+export const sure = (question, yes) => {
   const d = sheet(question, h('button', { class: 'btn call', type: 'button', onclick: async () => { d.close(); await yes(); } }, t('yes')), h('button', { class: 'btn wide', type: 'button', onclick: () => d.close() }, t('no')));
 };
 const original = (f) => {
   const url = URL.createObjectURL(f.blob);
+  addEventListener('hashchange', () => URL.revokeObjectURL(url), { once: true }); // free the memory after leaving the page
+  if (native() && !f.type.startsWith('image/')) {
+    const show = () => { const r = new FileReader(); r.onload = () => native().open({ type: f.type || 'application/pdf', data: String(r.result).split(',')[1] }).catch(() => toast(t('rx.noapp'))); r.readAsDataURL(f.blob); };
+    return [h('button', { class: 'btn', type: 'button', onclick: show }, icon('file-text'), t('rx.view'))];
+  }
   return [f.type.startsWith('image/') && h('img', { class: 'scan', src: url, alt: t('rx.view') }), h('a', { class: 'btn', href: url, target: '_blank', download: f.type.startsWith('image/') ? null : f.name }, icon('file-text'), t('rx.view'))];
 };
 /** Fills in when the phone's database has answered. */
@@ -59,7 +78,7 @@ export function pageRx(id) {
         h('button', { class: 'quiet', type: 'button', onclick: () => sure(t('rx.delete'), async () => { await drop(id); go('rx'); }) }, t('rx.delete'))];
     }));
   }
-  return page(backTo('home'), h('h1', {}, t('home.rx')), h('p', { class: 'lead' }, t('med.rule')),
+  return page(backTo(trail.from), h('h1', {}, t('home.rx')), h('p', { class: 'lead' }, t('med.rule')),
     h('a', { class: 'btn neel wide', href: '#/rx/new' }, icon('plus'), t('rx.add')), h('p', { class: 'note' }, t('rx.local')),
     later(async () => { const all = await files('rx'); return all.length ? all.map((f) => rxCard(f)) : h('div', { class: 'empty' }, icon('pill'), h('p', {}, t('rx.empty'))); }),
     h('a', { class: 'btn', href: '#/doctor' }, icon('stethoscope'), t('home.doctor')));
@@ -99,7 +118,7 @@ export function pageRecords() {
   const box = later(async () => {
     const kept = await files().catch(() => []);
     const all = [...state.checks.map((c) => ({ kind: 'check', at: c.at, pic: 'clipboard-list', text: c.concern, what: t('nav.health'), who: c.d.who, level: c.level, href: `#/result/${c.id}` })),
-      ...state.past.map((p) => ({ kind: 'ask', at: p.at, pic: 'message-circle-heart', text: p.q, what: t('hist.questions'), who: p.who, level: p.answer.level, href: '#/past' })),
+      ...state.past.map((p) => ({ kind: 'ask', at: p.at, pic: 'message-circle-heart', text: p.q, what: t('hist.questions'), who: p.who, level: p.answer.level, href: p.id ? `#/ask/${p.id}` : '#/past' })),
       ...kept.map((f) => (f.kind === 'rx' ? { kind: 'rx', at: f.at, pic: 'pill', text: f.doctor || f.medicines?.[0]?.medicine || t('home.rx'), what: t('home.rx'), who: f.who, href: `#/rx/${f.id}` }
         : { kind: 'report', at: f.at, pic: 'file-text', text: f.name, what: t('rx.reports'), who: f.who, href: '#/records', open: (e) => { e.preventDefault(); sheet(f.name, original(f)); },
           tools: h('button', { class: 'round pale', type: 'button', 'aria-label': `${t('rx.delete')}: ${f.name}`, onclick: () => sure(t('rx.delete'), async () => { await drop(f.id); again(); }) }, icon('trash-2')) }))]
@@ -108,8 +127,8 @@ export function pageRecords() {
     const days = all.reduce((m, x) => m.set(day(x.at), [...(m.get(day(x.at)) || []), x]), new Map());
     return [...days].map(([when, list]) => h('section', { class: 'timeline' }, h('h2', { class: 'when' }, when === day(Date.now()) ? t('hist.today') : when), list.map(line)));
   });
-  return page(backTo('home'), h('h1', {}, t('home.records')),
-    h('div', { class: 'seg', role: 'group', 'aria-label': t('home.records') }, kinds.map(([id, key]) => h('button', { type: 'button', 'aria-pressed': String(only === id), onclick: () => { only = id; again(); } }, t(key)))), box,
+  return page(backTo(trail.from), h('h1', {}, t('home.records')),
+    h('div', { class: 'seg', role: 'group', 'aria-label': t('home.records') }, kinds.map(([id, key]) => h('button', { type: 'button', 'aria-pressed': String(only === id), onclick: () => { only = id; again(); document.querySelector('.seg [aria-pressed=true]')?.focus({ preventScroll: true }); } }, t(key)))), box,
     h('div', { class: 'row' }, filePick(t('h.report'), async (f) => { if (await addReport(f, 'me')) again(); })), h('p', { class: 'note' }, icon('lock'), ' ', t('rx.local')));
 }
 

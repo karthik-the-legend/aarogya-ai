@@ -18,11 +18,17 @@ const keep = async (request, response) => {
   return response;
 };
 
+// On a very weak network the stored copy is shown after four seconds instead of a blank page,
+// and for the next minute it is not waited for again.
+let slow = 0;
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin || /\/api\/|\/site\/|\.apk$/.test(url.pathname)) return;
-  const stored = () => caches.match(e.request, { ignoreSearch: true });
-  const network = () => fetch(e.request).then((r) => keep(e.request, r));
+  // a page opened by any other address, such as index.html, is the same single page
+  const stored = async () => (await caches.match(e.request, { ignoreSearch: true })) || (e.request.mode === 'navigate' ? caches.match('./') : undefined);
+  let answered = false;
+  const network = () => fetch(e.request).then((r) => { answered = true; return keep(e.request, r); });
+  const late = () => new Promise((show) => { setTimeout(() => stored().then((r) => { if (r && !answered) { slow = Date.now() + 60000; show(r); } }), Date.now() < slow ? 300 : 4000); });
   if (/\/(fonts|icons|img|vendor)\//.test(url.pathname)) e.respondWith(stored().then((r) => r || network()));
-  else e.respondWith(network().catch(() => stored()));
+  else e.respondWith(Promise.race([network().catch(() => stored()), late()]));
 });

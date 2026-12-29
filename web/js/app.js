@@ -1,19 +1,20 @@
 import { ApiError, ask, health, isNative, serverUrl } from './api.js';
-import { begin, noticed, pageAssess, pageExample, pageResult } from './assess.js';
+import { begin, forget, noticed, pageAssess, pageExample, pageResult } from './assess.js';
 import { bodyView, partList, searchBox } from './bodyview.js';
 import { h, icon, toast } from './dom.js';
 import { isPlace } from './regions.js';
 import { pageDoctor, pageHospital, pageRecords, pageRx, wipeFiles } from './records.js';
 import { person, remember, save, state } from './store.js';
 import { classify, offlineGuide } from './triage.js';
-import { PATIENT, backTo, band, callButton, content, dictate, english, go, guide, guideBody, guideText, LANGS, day, languages, lines, list, listenButton, load, newId, openCalls, openNote, rules, section, sendText, sheet, t, telHref, useLanguage } from './ui.js';
+import { PATIENT, backTo, band, callButton, content, dictate, english, go, guide, guideBody, guideText, LANGS, day, languages, lines, list, listenButton, load, newId, openCalls, openNote, rules, section, sendText, sheet, stopListening, t, telHref, trail, useLanguage } from './ui.js';
 import { silence } from './voice.js';
 
 const app = document.getElementById('app');
 let thread = []; // turns on screen: { id, q, lang, level, answer | error | stage }
 let installer = null;
+let typing = ''; // a question that is not sent yet
 let who = 'me'; // not saved, so the next question is never about the wrong person
-let reachable = true;
+let reachable = !state.off; // the last known answer, so the notice is there from the start and the page does not jump
 const PEOPLE = ['me', 'child', 'mother', 'father', 'other'];
 
 const noteButton = (turn) => h('button', { class: 'btn', type: 'button', onclick: () => {
@@ -44,7 +45,7 @@ async function submit(q, { spoken = false, safe = false } = {}) {
   const about = person(who);
   const turn = { id: newId(), q, lang: state.lang, who, about, at: Date.now(), stage: 'understanding' };
   const stop = new AbortController();
-  turn.cancel = () => { turn.dead = true; stop.abort(); thread = thread.filter((x) => x !== turn); render(); };
+  turn.cancel = () => { turn.dead = true; stop.abort(); thread = thread.filter((x) => x !== turn); typing ||= q; render(); };
   thread.push(turn);
   if (location.hash === '#/ask') render(); else go('ask');
 
@@ -143,8 +144,8 @@ function drawTurn(turn) {
 const askRow = (q) => h('button', { class: 'ask-row', type: 'button', onclick: () => submit(q) }, h('span', {}, q), icon('chevron-right'));
 
 function composer(withMic) {
-  const box = h('textarea', { rows: 1, maxlength: 600, placeholder: t('home.type'), 'aria-label': t('home.type'), enterkeyhint: 'send' });
-  const send = () => { const q = box.value; box.value = ''; submit(q); };
+  const box = h('textarea', { rows: 1, maxlength: 600, placeholder: t('home.type'), 'aria-label': t('home.type'), enterkeyhint: 'send', value: typing, oninput: () => { typing = box.value; } });
+  const send = () => { const q = box.value; box.value = typing = ''; submit(q); };
   box.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
   return h('form', { class: 'composer', onsubmit: (e) => { e.preventDefault(); send(); } },
     withMic && h('button', { class: 'round gold', type: 'button', 'aria-label': t('home.speak'), onclick: startListening }, icon('mic')),
@@ -169,7 +170,7 @@ function strip() {
 const refreshStrip = () => document.getElementById('strip')?.replaceWith(strip());
 // The free host sleeps when nobody uses it and needs about a minute to wake, so after a first miss wait once more.
 const checkServer = () => health().catch((e) => { reachable = false; refreshStrip(); if (!navigator.onLine || (isNative && !serverUrl())) throw e; return health(90000); })
-  .then(() => { reachable = true; }, () => { reachable = false; }).then(refreshStrip);
+  .then(() => { reachable = true; }, () => { reachable = false; }).then(() => { if (navigator.onLine && !!state.off === reachable) save({ off: !reachable }); refreshStrip(); });
 
 const title = (text) => h('h1', {}, text);
 
@@ -213,7 +214,10 @@ function pageBody(arg = '') {
   return h('div', { class: 'page bodypage' }, h('div', { class: 'headrow' }, h('a', { class: 'round pale', href: '#/home', 'aria-label': t('back') }, icon('chevron-left')), title(t('b.title')), help), view, holder, h('p', { class: 'note' }, t('b.model')));
 }
 
-function pageAsk() {
+function pageAsk(id) {
+  const old = id && state.past.find((p) => p.id === id); // an earlier question, opened from the health history
+  if (old) { thread = [{ ...old }]; who = old.who || 'me'; }
+  if (id) history.replaceState(null, '', '#/ask');
   if (thread.length) {
     return h('div', { class: 'page' }, h('div', { class: 'thread' }, thread.map(drawTurn)), h('div', { class: 'dock' }, composer(true)));
   }
@@ -264,7 +268,7 @@ function pageAid(id) {
   if (guide(id)) {
     const urgent = guide(id).urgent;
     return h('div', { class: 'page guide' }, h('a', { class: 'back', href: '#/aid' }, icon('chevron-left'), t('nav.aid')),
-      h('div', { class: 'topic-head' }, icon(guide(id).icon), h('h1', {}, t(`g.${id}.title`))),
+      h('div', { class: `topic-head${urgent ? ' urgent-head' : ''}` }, icon(guide(id).icon), h('h1', {}, t(`g.${id}.title`))),
       urgent && callButton(id === 'crisis' ? '14416' : '108'),
       h('div', { class: 'row' }, listenButton(guideText(id)), h('span', { class: 'badge' }, icon('wifi-off'), t('aid.sub'))), guideBody(id, 'h2'));
   }
@@ -317,13 +321,13 @@ function pageSettings(arg) {
   const address = h('input', { class: 'text', type: 'url', value: serverUrl(), placeholder: 'http://192.168.1.5:8765', 'aria-label': t('set.server') });
   const clear = () => {
     const dialog = h('dialog', {}, h('div', { class: 'sheet' }, h('h2', {}, t('set.clear.ask')),
-      h('button', { class: 'btn call', type: 'button', onclick: () => { save({ past: [] }); thread = []; dialog.close(); toast(t('set.cleared')); } }, t('yes')),
+      h('button', { class: 'btn call', type: 'button', onclick: () => { save({ past: [] }); thread = []; typing = ''; dialog.close(); toast(t('set.cleared')); } }, t('yes')),
       h('button', { class: 'btn wide', type: 'button', onclick: () => dialog.close() }, t('no'))));
     dialog.addEventListener('close', () => dialog.remove());
     document.body.append(dialog); dialog.showModal();
   };
   const wipe = () => {
-    const dialog = sheet(t('set.wipe.ask'), h('button', { class: 'btn call', type: 'button', onclick: async () => { save({ past: [], checks: [], draft: null, people: {}, city: '' }); thread = []; await wipeFiles().catch(() => {}); dialog.close(); toast(t('set.wiped')); render(); } }, t('yes')), h('button', { class: 'btn wide', type: 'button', onclick: () => dialog.close() }, t('no')));
+    const dialog = sheet(t('set.wipe.ask'), h('button', { class: 'btn call', type: 'button', onclick: async () => { save({ past: [], checks: [], draft: null, people: {}, city: '' }); thread = []; typing = ''; who = 'me'; forget(); const gone = await wipeFiles().then(() => true, () => false); dialog.close(); toast(t(gone ? 'set.wiped' : 'set.wipe.fail')); render(); } }, t('yes')), h('button', { class: 'btn wide', type: 'button', onclick: () => dialog.close() }, t('no')));
   };
   const group = (...x) => h('section', { class: 'group' }, x);
   const choose = (name, options, now, onpick) => h('div', { class: 'seg', role: 'radiogroup', 'aria-label': name }, options.map(([v, text, pic]) => h('label', { class: 'choice' },
@@ -388,14 +392,16 @@ const resize = () => {
 };
 
 const PAGES = { home: pageHome, assess: pageAssess, result: pageResult, example: pageExample, body: pageBody, ask: pageAsk, check: pageCheck, aid: pageAid, records: pageRecords, rx: pageRx, doctor: pageDoctor, hospital: pageHospital, past: pagePast, me: pageSettings, settings: pageSettings };
-const TAB = { check: 'aid', past: 'me', records: 'me', rx: 'me', settings: 'me', example: 'home', result: 'assess', body: 'home', doctor: 'home', hospital: 'home' };
+const TAB = { check: 'aid', settings: 'me', example: 'home', result: 'assess', body: 'home', doctor: 'home', hospital: 'home' };
 
+let shown = ''; // the page on screen
 function render() {
   if (!state.lang) { welcome(); return; }
   if (!state.seen && !state.past.length && !location.hash) { onboarding(); return; }
   document.documentElement.classList.remove('locked');
   const [asked, arg] = location.hash.replace(/^#\//, '').split('/').filter(Boolean);
-  const page = PAGES[asked] ? asked : 'home', tab = TAB[page] || page;
+  const page = PAGES[asked] ? asked : 'home', tab = ['past', 'records', 'rx'].includes(page) ? trail.from : TAB[page] || page;
+  if (page === 'home' || page === 'me') trail.from = page;
   app.replaceChildren(h('div', { class: 'shell', 'data-page': page },
     h('header', { class: 'top' }, h('a', { class: 'brand', href: '#/home', 'aria-label': t('app') }, h('img', { src: 'icons/mark.svg', alt: '' }), h('span', {}, t('app'))),
       page === 'home' && h('button', { class: 'pill lang-pill', type: 'button', 'aria-label': `${t('set.language')}: ${nameOf(state.lang)}`, onclick: pickLanguage }, icon('languages'), h('span', {}, nameOf(state.lang))),
@@ -407,18 +413,35 @@ function render() {
       .map(([id, name, key]) => h('a', { href: `#/${id}`, 'aria-current': tab === id ? 'page' : null }, icon(name), h('span', {}, t(key || `nav.${id}`))))))));
   if (page === 'ask' && thread.length) document.getElementById(thread.at(-1).id)?.scrollIntoView();
   else scrollTo(0, 0);
+  // The name of the page is read out after moving to it, and stands in the list of open tabs.
+  const head = app.querySelector('main h1'), here = page === 'home' ? '' : page === 'assess' ? t('nav.health') : head?.textContent || t('nav.ask');
+  document.title = here ? `${here} · ${t('app')}` : t('app');
+  if (shown && shown !== location.hash) { const to = head || app.querySelector('main'); to.tabIndex = -1; to.focus({ preventScroll: true }); }
+  shown = location.hash || '#/home';
+}
+
+/** Android's Back button changes the page: whatever was open on top of the old page goes with it. */
+function closeAll() { stopListening(); document.querySelectorAll('dialog[open]:not(.alarm)').forEach((x) => x.close()); }
+/** The keyboard takes half of the screen: keep the box being filled in above it. */
+const typed = (x) => x?.matches?.('textarea, input:not([type=checkbox], [type=radio], [type=file])');
+addEventListener('resize', () => { if (typed(document.activeElement) && innerHeight < 560) document.activeElement.scrollIntoView({ block: 'center' }); });
+
+/** On the first visit the letters of the chosen language arrive before the offline copy exists: put them in it. */
+async function keepFonts() {
+  const name = (await caches.keys()).find((k) => k.startsWith('aarogya-')), used = performance.getEntriesByType('resource').map((x) => x.name).filter((x) => x.startsWith(location.origin) && x.endsWith('.woff2'));
+  if (name) await (await caches.open(name)).addAll([...new Set(used)]);
 }
 
 async function start() {
   resize();
   await load();
   if (state.lang) await useLanguage(state.lang);
-  addEventListener('hashchange', () => { silence(); render(); });
+  addEventListener('hashchange', () => { closeAll(); silence(); render(); });
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installer = e; });
   render();
   for (const change of ['online', 'offline']) addEventListener(change, () => { refreshStrip(); if (change === 'online') checkServer(); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) checkServer(); });
   checkServer();
-  if ('serviceWorker' in navigator && !isNative) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && !isNative) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(keepFonts).catch(() => {});
 }
 start();

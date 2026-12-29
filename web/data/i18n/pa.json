@@ -609,7 +609,7 @@
  "set.wiped": "ਇਸ ਫ਼ੋਨ ਤੋਂ ਸਭ ਕੁਝ ਡਿਲੀਟ ਹੋ ਗਿਆ ਹੈ।",
  "set.profile": "ਨਿੱਜੀ ਵੇਰਵੇ",
  "set.credit": "3D ਸਰੀਰ: BodyParts3D, © The Database Center for Life Science, CC Attribution 4.0 International. ਇਹ ਇੱਕ ਬਾਲਗ ਆਦਮੀ ਦਾ ਸਰੀਰ ਦਿਖਾਉਂਦਾ ਹੈ।",
- "home.morning": "ਸੁप्रभात",
+ "home.morning": "ਸੁਪ੍ਰਭਾਤ",
  "home.afternoon": "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ",
  "home.evening": "ਸ਼ਾਮ ਦੀ ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ",
  "home.feel": "ਅੱਜ ਤੁਸੀਂ ਕਿਵੇਂ ਮਹਿਸੂਸ ਕਰ ਰਹੇ ਹੋ?",
@@ -668,5 +668,9 @@
  "rs.reported": "ਤੁਸੀਂ ਸਾਨੂੰ ਕੀ ਦੱਸਿਆ",
  "rs.save": "ਤੁਹਾਡੀ ਹੈਲਥ ਹਿਸਟਰੀ ਵਿੱਚ ਸੇਵ ਹੋ ਗਿਆ",
  "rv.sub": "ਜਵਾਬ ਬਦਲਣ ਲਈ ਪੈਨਸਿਲ 'ਤੇ ਟੈਪ ਕਰੋ।",
- "doc.print": "ਪ੍ਰਿੰਟ ਕਰੋ ਜਾਂ PDF ਵਜੋਂ ਸੇਵ ਕਰੋ"
+ "doc.print": "ਪ੍ਰਿੰਟ ਕਰੋ ਜਾਂ PDF ਵਜੋਂ ਸੇਵ ਕਰੋ",
+ "rx.camera": "ਫੋਟੋ ਖਿੱਚੋ",
+ "rx.file": "ਫਾਈਲ ਚੁਣੋ",
+ "rx.noapp": "ਇਸ ਫੋਨ ਦੀ ਕੋਈ ਐਪ ਇਹ ਫਾਈਲ ਨਹੀਂ ਖੋਲ੍ਹ ਸਕਦੀ।",
+ "set.wipe.fail": "ਕੁਝ ਫਾਈਲਾਂ ਡਿਲੀਟ ਨਹੀਂ ਹੋ ਸਕੀਆਂ। ਫੋਨ ਦੀ ਸੈਟਿੰਗ ਵਿੱਚ ਜਾ ਕੇ Aarogya ਦਾ ਡਾਟਾ ਮਿਟਾਓ।"
 }

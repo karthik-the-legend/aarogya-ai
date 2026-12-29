@@ -5,7 +5,7 @@ import { save, state } from '../js/store.js';
 import { callLink, el, guideSteps, guideText, icon, mountCheck } from './check.js';
 
 // Problems on the flat body, in percent from its left and top. The list beside it has all of them.
-const PINS = [['headache', 50, 5.5], ['cough', 50, 23], ['stomach', 50, 34], ['joints', 58.3, 71]];
+const PINS = [['headache', 50, 5.5, 'l'], ['cough', 50, 23, 'r'], ['stomach', 50, 34, 'l'], ['joints', 58.3, 71, 'r']];
 const QUICK = ['chest_pain', 'breathing', 'unconscious', 'bleeding', 'snakebite', 'burns'];
 const GUIDE = { fever: 'high_fever', loose: 'diarrhoea', pregnancy: 'pregnancy' }; // problems with their own written guide
 const NEAR = { cough: ['breathing', 'high_fever'], stomach: ['diarrhoea'], headache: ['stroke', 'high_fever'], bp: ['stroke', 'chest_pain'], skin: ['allergy'], sleep: ['crisis'] }; // guides that belong beside a problem
@@ -123,10 +123,11 @@ function drawTopic(id) {
 function route(moved = true) {
   const [want, id] = location.hash.slice(1).split('/');
   if (want === 'help') { openHelp(); return; }
+  if (moved && help.open) { hush(); help.close(); } // Back leaves nothing open on top of another page
   if (want === 'main') return; // the skip link
   const page = PAGES.includes(want) ? want : 'home';
   if (moved) hush();
-  if (page === 'check' && content.signs[id]) openSigns(id); // #check/child goes straight to the signs for a child
+  if (page === 'check' && content.signs[id]) openSigns(id, moved); // #check/child goes straight to the signs for a child
   if (page === 'aid') drawAid(id);
   if (page === 'problems') drawTopic(id);
   PAGES.forEach((p) => $(p).classList.toggle('on', p === page));
@@ -136,13 +137,14 @@ function route(moved = true) {
   if (moved) { scrollTo({ top: 0, behavior: 'instant' }); title.focus({ preventScroll: true }); }
 }
 addEventListener('hashchange', () => route());
+addEventListener('resize', () => { if (document.activeElement?.id === 'say' && innerHeight < 560) document.activeElement.scrollIntoView({ block: 'center' }); }); // the keyboard opened
 
 all('#langs button').forEach((b) => { b.onclick = () => { save({ lang: b.dataset.l }); speakIn(b.dataset.l); }; });
 
 /* ---- the flat body on the problems page ---- */
 function map(t) {
   $('map').querySelectorAll('.pin').forEach((x) => x.remove());
-  $('map').append(...PINS.map(([id, x, y]) => el('a', { class: 'pin', href: `#problems/${id}`, style: `left:${x}%;top:${y}%` }, el('span', { text: t(`topic.${id}`) }))));
+  $('map').append(...PINS.map(([id, x, y, side]) => el('a', { class: `pin ${side}`, href: `#problems/${id}`, style: `left:${x}%;top:${y}%` }, el('span', { text: t(`topic.${id}`) }))));
 }
 
 /* ---- the 3D body: a picture first. It loads by itself on a computer when the page is quiet, and on a phone after a tap. ---- */
@@ -181,11 +183,15 @@ await speakIn([asked, state.lang, phone].find((l) => CODES.includes(l)) || 'en')
 // Reading aloud needs the app's server. GitHub Pages has none, so it is not asked there.
 if (!location.hostname.endsWith('github.io')) {
   fetch('../api/health').then((r) => r.ok && r.json()).then((info) => { if (info?.app === 'aarogya' && info.speech !== false) { online = true; speakIn(lang); } }).catch(() => {});
+  // The Android file is only there when the site runs from a computer that built it.
+  fetch('../Aarogya.apk', { method: 'HEAD' }).then((r) => { if (r.ok) $('apk').hidden = false; }).catch(() => {});
 }
 
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(() => { $('saved').hidden = false; }).catch(() => {});
+  navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async () => {
+    // on the first visit the letters of this language arrive before the offline copy exists: put them in it
+    const name = (await caches.keys()).find((k) => k.startsWith('site-')), used = performance.getEntriesByType('resource').map((x) => x.name).filter((x) => x.startsWith(location.origin) && x.endsWith('.woff2'));
+    if (name) await (await caches.open(name)).addAll([...new Set(used)]);
+    $('saved').hidden = false;
+  }).catch(() => {});
 }
-
-// The Android file is only there when the site runs from a computer that built it.
-fetch('../Aarogya.apk', { method: 'HEAD' }).then((r) => { if (r.ok) $('apk').hidden = false; }).catch(() => {});

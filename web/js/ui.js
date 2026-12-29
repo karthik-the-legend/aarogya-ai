@@ -141,12 +141,17 @@ export function sheet(title, ...children) {
   return dialog;
 }
 
-export const day = (at) => new Date(at).toLocaleDateString(`${state.lang === 'od' ? 'or' : state.lang || 'en'}-IN`, { day: 'numeric', month: 'long', year: 'numeric' });
+export function day(at) {
+  const text = new Date(at).toLocaleDateString(`${state.lang === 'od' ? 'or' : state.lang || 'en'}-IN`, { day: 'numeric', month: 'long', year: 'numeric' });
+  return /\bM\d/.test(text) ? new Date(at).toLocaleDateString('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' }) : text; // some phones do not know the month names
+}
+/** Where the health history was opened from: Home or Profile. */
+export const trail = { from: 'me' };
 /** Opens the phone's map. Only a place type and, if given, the city are in the link. */
 export const near = (what) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${what} ${state.city ? `in ${state.city}` : 'near me'}`)}`;
 export const outside = (cls, href, name, text, sub) => h('a', { class: cls, href, target: '_blank', rel: 'noopener' }, icon(name), h('span', {}, text, sub && h('small', {}, sub)), icon('external-link'));
 export const page = (...children) => h('div', { class: 'page' }, children);
-export const backTo = (path, name = { home: 'nav.home', records: 'home.records', rx: 'home.rx' }[path] || 'back') => h('a', { class: 'back', href: `#/${path}` }, icon('chevron-left'), t(name));
+export const backTo = (path, name = { home: 'nav.home', me: 'nav.me', records: 'home.records', rx: 'home.rx' }[path] || 'back') => h('a', { class: 'back', href: `#/${path}` }, icon('chevron-left'), t(name));
 /** A small button that reads something aloud. */
 export function speaker(text) {
   let on = false;
@@ -159,6 +164,9 @@ export function speaker(text) {
   return b;
 }
 
+let live = 0, listening = null; // the recording that is running, if any
+export function stopListening() { live += 1; listening?.session.cancel(); listening?.view.remove(); listening = null; }
+
 /** Listens to one spoken sentence and passes on the words. */
 export async function dictate(done) {
   silence();
@@ -166,7 +174,7 @@ export async function dictate(done) {
   const big = h('button', { class: 'big', type: 'button', 'aria-label': t('mic.stop') }, icon('square'));
   const title = h('h2', {}, t('mic.listening'));
   const tip = h('p', {}, t('mic.stop')), wave = h('div', { class: 'wave', 'aria-hidden': 'true' }, Array.from({ length: 27 }, () => h('i', {})));
-  const heard = new Array(27).fill(0);
+  const heard = new Array(27).fill(0), mine = live += 1;
   let session;
   try {
     let n = 0;
@@ -175,10 +183,12 @@ export async function dictate(done) {
       if ((n += 1) % 4) return;
       heard.push(Math.min(1, level * 7)); heard.shift(); [...wave.children].forEach((b, i) => b.style.setProperty('--h', heard[i].toFixed(2)));
     });
-  } catch { toast(t('mic.denied')); return; }
+  } catch { if (mine === live) toast(t('mic.denied')); return; }
+  if (mine !== live) { session.cancel(); return; } // the page was left while the phone asked for permission
   const cancel = h('button', { class: 'plain', type: 'button', onclick: () => session.cancel() }, t('mic.cancel'));
   const view = h('div', { class: 'listen', role: 'dialog', 'aria-modal': 'true', 'aria-label': t('mic.listening') }, h('p', { class: 'lang-now' }, icon('languages'), LANGS.find(([c]) => c === state.lang)?.[1]), title, big, wave, tip, cancel);
   big.onclick = session.stop;
+  listening = { session, view };
   document.body.append(view);
   big.focus();
   const blob = await session.done;
@@ -187,9 +197,11 @@ export async function dictate(done) {
   big.replaceChildren(icon('mic')); big.style.removeProperty('--level');
   try {
     const { text } = await listen(blob, state.lang);
+    if (mine !== live) return;
     view.remove();
     if (text) done(text); else toast(t('mic.nothing'));
   } catch (e) {
+    if (mine !== live) return;
     view.remove();
     toast(t(`err.${e.code || 'server'}`));
   }

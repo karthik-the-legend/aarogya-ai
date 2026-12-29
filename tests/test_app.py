@@ -129,3 +129,27 @@ def test_only_our_pages_may_call_from_a_browser(client):
     for origin, ok in (("https://karthik-the-legend.github.io", True), ("https://localhost", True), ("https://example.com", False)):
         r = client.options("/api/ask", headers={"Origin": origin, **ask})
         assert (r.headers.get("access-control-allow-origin") == origin) is ok
+
+
+def test_every_language_uses_only_its_own_letters():
+    """A letter of another Indian script looks almost right on screen, but the voice cannot read it."""
+    start = {"hi": 0x900, "mr": 0x900, "bn": 0x980, "pa": 0xA00, "gu": 0xA80, "od": 0xB00, "ta": 0xB80, "te": 0xC00, "kn": 0xC80, "ml": 0xD00}
+    wrong = []
+    for folder in ("data/i18n", "site/i18n"):
+        for lang, first in start.items():
+            words = json.loads((WEB / folder / f"{lang}.json").read_text(encoding="utf-8"))
+            own = set(range(first, first + 0x80)) | {0x964, 0x965}  # the full stop of Hindi is shared
+            wrong += [f"{folder} {lang} {key}" for key, text in words.items() if any(0x900 <= ord(c) < 0xD80 and ord(c) not in own for c in text)]
+    assert not wrong
+
+
+def test_step_counter_is_not_half_english():
+    for lang in LANGS[1:]:
+        assert " of " not in json.loads((WEB / f"data/i18n/{lang}.json").read_text(encoding="utf-8"))["step"], lang
+
+
+def test_offline_copy_opens_from_any_address():
+    """index.html was not in the stored list, so on a dead network that address stayed blank."""
+    for file in ("sw.js", "site/sw.js"):
+        code = (WEB / file).read_text(encoding="utf-8")
+        assert "=== 'navigate'" in code and "'./'" in code, file

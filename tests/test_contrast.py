@@ -7,9 +7,9 @@ import pytest
 CSS = (Path(__file__).parent.parent / "web" / "css" / "tokens.css").read_text(encoding="utf-8")
 BLOCKS = {"light": CSS.split(":root {")[1].split("}")[0], "dark": CSS.split(":root[data-theme=dark] {")[1].split("}")[0]}
 TEXT = [(ink, back) for back in ("bg", "surface", "raised") for ink in ("heading", "text", "muted", "primary", "danger", "warn", "ok", "info")]
-TEXT += [("on-primary", "primary"), ("on-primary", "primary-press"), ("on-subtle", "subtle"), ("on-danger", "danger"), ("text", "subtle"), ("heading", "subtle")]
+TEXT += [("on-primary", "primary"), ("on-primary", "primary-press"), ("on-subtle", "subtle"), ("on-danger", "danger"), ("on-sos", "sos"), ("text", "subtle"), ("heading", "subtle")]
 TEXT += [(ink, f"{kind}-bg") for kind in ("danger", "warn", "ok", "info") for ink in ("heading", "text", kind)] + [("danger-ink", "danger-bg"), ("warn-ink", "warn-bg")]
-EDGES = [("edge", "bg"), ("edge", "surface"), ("edge", "raised")]
+EDGES = [("sos", "bg"), ("sos", "surface"), ("sos", "danger-bg"), ("edge", "bg"), ("edge", "surface"), ("edge", "raised")]
 
 
 def light(code):

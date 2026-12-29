@@ -30,6 +30,7 @@ export function bodyView({ part = '', side = '', onpick, peek = false, still = f
   const layers = h('div', { class: 'seg layers', role: 'group', 'aria-label': t('b.layers') }, LAYERS.map(([id, key, pic], i) => h('button', { type: 'button', onclick: () => { within = id; body?.show(id); press(layers, i); seen(); } }, icon(pic), t(key))));
   const full = tool('maximize', 'b.full', () => stretch(!view.classList.contains('full')));
   const esc = (e) => { if (e.key === 'Escape') stretch(false); };
+  addEventListener('hashchange', () => document.removeEventListener('keydown', esc), { once: true });
   function stretch(on) {
     view.classList.toggle('full', on); document.documentElement.classList.toggle('locked', on);
     full.replaceChildren(icon(on ? 'minimize' : 'maximize')); full.setAttribute('aria-label', t(on ? 'b.small' : 'b.full')); full.title = t(on ? 'b.small' : 'b.full');
@@ -38,6 +39,7 @@ export function bodyView({ part = '', side = '', onpick, peek = false, still = f
   function name() {
     label.replaceChildren(...(now[0] ? [h('small', {}, t('b.picked')), partName(...now)] : [onpick && !peek ? t('b.hint') : '']));
     label.hidden = !now[0] && (!onpick || peek);
+    body?.canvas.setAttribute('aria-label', now[0] ? partName(...now) : t('b.title'));
     if (broken) { host.querySelector('.flat')?.remove(); host.prepend(flat(now, onpick && pick)); }
   }
   const show = (id, s = '') => { now = [REGIONS[id] ? id : '', s]; face = ''; press(faces, now[0] ? -1 : 0); body?.aim(now[0] || null, s); name(); };
@@ -48,7 +50,9 @@ export function bodyView({ part = '', side = '', onpick, peek = false, still = f
   const view = h('div', { class: 'viewer' }, h('div', { class: 'frame' }, host, !still && !peek && h('div', { class: 'tools' }, full, tool('zoom-in', 'b.in', () => body?.closer(0.75)), tool('zoom-out', 'b.out', () => body?.closer(1.33)), tool('rotate-ccw', 'b.reset', () => { show(''); if (now[0] === '') face = ''; }))),
     !still && !peek && faces, !still && !peek && h('p', { class: 'cap' }, t('b.layers')), !still && !peek && layers);
   name();
-  if (new URLSearchParams(location.search).has('no3d')) queueMicrotask(fail); // for trying out the flat picture
+  const net = navigator.connection; // on a data saver or a very slow network the small preview stays a picture; the full page still loads the 3D body
+  if (peek && (net?.saveData || /2g/.test(net?.effectiveType))) host.addEventListener('click', () => onpick?.('', ''));
+  else if (new URLSearchParams(location.search).has('no3d')) queueMicrotask(fail); // for trying out the flat picture
   else import('./anatomy.js').then((m) => m.getBody()).then((b) => {
     if (!host.isConnected || broken) return;
     wait.remove(); body = b;
