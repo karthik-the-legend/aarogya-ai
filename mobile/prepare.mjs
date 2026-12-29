@@ -1,5 +1,6 @@
 // Copies ../web into www and sets the server the phone app talks to.
 //   node prepare.mjs http://192.168.1.5:8765
+//   node prepare.mjs none      for the public download: no home address inside
 // With no address, uses the public server in ../web/js/config.js, or else this computer's Wi-Fi address.
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { networkInterfaces } from 'node:os';
@@ -10,7 +11,7 @@ function wifi() {
   return pick ? `http://${pick.ip}:8765` : '';
 }
 
-const server = process.argv[2] || readFileSync('../web/js/config.js', 'utf8').match(/DEFAULT_SERVER = '(.*)'/)?.[1] || wifi();
+const server = process.argv[2] === 'none' ? '' : process.argv[2] || readFileSync('../web/js/config.js', 'utf8').match(/DEFAULT_SERVER = '(.*)'/)?.[1] || wifi();
 rmSync('www', { recursive: true, force: true });
 cpSync('../web', 'www', { recursive: true });
 rmSync('www/js/package.json', { force: true });

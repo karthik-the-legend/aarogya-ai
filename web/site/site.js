@@ -183,9 +183,10 @@ await speakIn([asked, state.lang, phone].find((l) => CODES.includes(l)) || 'en')
 // Reading aloud needs the app's server. GitHub Pages has none, so it is not asked there.
 if (!location.hostname.endsWith('github.io')) {
   fetch('../api/health').then((r) => r.ok && r.json()).then((info) => { if (info?.app === 'aarogya' && info.speech !== false) { online = true; speakIn(lang); } }).catch(() => {});
-  // The Android file is only there when the site runs from a computer that built it.
-  fetch('../Aarogya.apk', { method: 'HEAD' }).then((r) => { if (r.ok) $('apk').hidden = false; }).catch(() => {});
 }
+
+// Shown only where the Android file is really there.
+fetch('../Aarogya.apk', { method: 'HEAD' }).then((r) => { if (r.ok) $('apk').hidden = false; }).catch(() => {});
 
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(async () => {
