@@ -94,7 +94,7 @@ async function speakIn(next) {
 
 /* ---- tabs: the address after # says which one is open, so Back works ---- */
 const tile = (href, name, text, id) => el('a', { class: 'tile', href, 'data-id': id }, icon(name), el('span', { text }), icon('chevron-right'));
-const guideTile = (g) => tile(`#aid/${g.id}`, g.icon, ctx.t(`g.${g.id}.title`));
+const guideTile = (g) => { const x = tile(`#aid/${g.id}`, g.icon, ctx.t(`g.${g.id}.title`)); x.classList.toggle('urgent', Boolean(g.urgent)); return x; };
 const back = (href) => el('a', { class: 'back', href }, icon('chevron-left'), ctx.t('back'));
 
 function drawAid(id) {
